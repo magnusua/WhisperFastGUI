@@ -142,6 +142,7 @@ class CaptureSession:
         self.trigger = "manual"
         self._include_mic = True
         self._include_system = True
+        self._channel_mode = "mic"
         self._loopback_device = None
         self.calendar_title = ""
         self.calendar_attendees: List[str] = []
@@ -156,6 +157,11 @@ class CaptureSession:
     @property
     def paused(self) -> bool:
         return self._running and self._paused.is_set()
+
+    @property
+    def channel_mode(self) -> str:
+        """split = mic left and speakers right; mic or system = one source duplicated."""
+        return self._channel_mode
 
     @property
     def path(self) -> str:
@@ -240,6 +246,12 @@ class CaptureSession:
             self.trigger = (trigger or "manual").strip() or "manual"
             self._include_mic = bool(include_mic)
             self._include_system = bool(include_system)
+            if self._include_mic and self._include_system:
+                self._channel_mode = "split"
+            elif self._include_system:
+                self._channel_mode = "system"
+            else:
+                self._channel_mode = "mic"
             self._loopback_device = loopback_device
             self.calendar_title = calendar_title or ""
             self.calendar_attendees = list(calendar_attendees or [])
@@ -342,6 +354,46 @@ class CaptureSession:
         del header
         return dest_path
 
+    def copy_time_range(self, start_sec: float, end_sec: float, dest_path: Optional[str] = None) -> str:
+        """Copy one time span of the growing PCM WAV. The session keeps recording."""
+        start_sec = max(0.0, float(start_sec or 0))
+        end_sec = max(start_sec, float(end_sec or 0))
+        src = self._path
+        if not src or not os.path.isfile(src):
+            raise RuntimeError("no capture file")
+        if dest_path is None:
+            parent = os.path.dirname(src)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            dest_path = os.path.join(parent, f"capture_span_{stamp}.wav")
+        channels = 2
+        width = 2
+        frame = channels * width
+        bps = int(self._samplerate) * frame
+        start_b = int(start_sec * bps)
+        end_b = int(end_sec * bps)
+        start_b -= start_b % frame
+        end_b -= end_b % frame
+        with self._write_lock:
+            try:
+                size = os.path.getsize(src)
+            except OSError as e:
+                raise RuntimeError(str(e)) from e
+            data_len = max(0, size - _WAV_HEADER_BYTES)
+            end_b = min(data_len, max(0, end_b))
+            start_b = min(start_b, end_b)
+            with open(src, "rb") as handle:
+                handle.seek(_WAV_HEADER_BYTES + start_b)
+                pcm = handle.read(end_b - start_b)
+        parent = os.path.dirname(dest_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with wave.open(dest_path, "wb") as wf:
+            wf.setnchannels(channels)
+            wf.setsampwidth(width)
+            wf.setframerate(int(self._samplerate))
+            wf.writeframes(pcm)
+        return dest_path
+
     def _note_energy(self, samples) -> None:
         try:
             rms = float((samples * samples).mean()) ** 0.5
@@ -390,6 +442,12 @@ class CaptureSession:
         pcm = (clipped * 32767.0).astype("<i2")
         with write_lock:
             wf.writeframes(pcm.tobytes())
+            handle = getattr(wf, "_file", None)
+            if handle is not None:
+                try:
+                    handle.flush()
+                except Exception:
+                    pass
 
     def _record_loop(self) -> None:
         import numpy as np
@@ -403,12 +461,17 @@ class CaptureSession:
         loopback_err = ""
         if self._include_system:
             try:
-                from whisperfast.core.wasapi_loopback import WasapiLoopback, resolve_endpoint_id
-
-                loopback = WasapiLoopback(
-                    endpoint_id=resolve_endpoint_id(self._loopback_device),
-                    samplerate=samplerate,
+                from whisperfast.core.wasapi_loopback import (
+                    LoopbackMix,
+                    WasapiLoopback,
+                    resolve_endpoint_id,
                 )
+
+                endpoint = resolve_endpoint_id(self._loopback_device)
+                if endpoint:
+                    loopback = WasapiLoopback(endpoint_id=endpoint, samplerate=samplerate)
+                else:
+                    loopback = LoopbackMix(samplerate=samplerate)
                 loopback.open()
             except Exception as e:
                 loopback = None
@@ -450,6 +513,7 @@ class CaptureSession:
             loopback.close()
         if self._include_system:
             self._note(t("capture_loopback_failed", error=loopback_err or "unknown"))
+        self._channel_mode = "mic"
         self._record_mic_only(sd, np, mic_dev, samplerate, blocksize)
 
     def _record_mic_only(self, sd, np, mic_dev, samplerate, blocksize) -> None:
@@ -483,6 +547,7 @@ class CaptureSession:
             raise RuntimeError("no audio captured")
 
     def _record_system_only(self, np, loopback, samplerate) -> None:
+        self._channel_mode = "system"
         write_lock = self._write_lock
         wf = self._open_wav(self._path, samplerate)
         wrote = False
@@ -505,6 +570,7 @@ class CaptureSession:
             raise RuntimeError("no audio captured")
 
     def _record_two_streams(self, sd, np, mic_dev, loopback, samplerate, blocksize):
+        self._channel_mode = "split"
         write_lock = self._write_lock
         state_lock = threading.Lock()
         mic_buf = np.zeros(0, dtype=np.float32)

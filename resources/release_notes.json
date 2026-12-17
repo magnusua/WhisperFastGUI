@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "version": "2.2.7",
+      "date": "17.12.2026",
+      "notes": {
+        "EN": [
+          "While recording, a live window shows what you say and what you hear. After five words it adds Original and Improved tabs and sends the text to AI. Stop or close saves a folder next to the recording. Recognition defaults to Russian. When FTW uses the GPU, the live draft does too.",
+          "If no output device is chosen, system audio follows the Windows default playback device and the default device for calls.",
+          "The queue has one Duration column for the whole file. Click it to cut timed folders with text and the same AI prompts. Column headers have tooltips."
+        ],
+        "UK": [
+          "Під час запису вікно показує, що ви говорите і що чути. Після п’яти слів з’являються вкладки «Оригінал» і «Покращено», текст іде в ШІ. Зупинка або закриття зберігає теку поряд із записом. Мова розпізнавання за замовчуванням російська. Якщо FTW на GPU, жива чернетка теж.",
+          "Якщо пристрій виходу не обрано, системний звук іде з типового пристрою Windows і з типового пристрою для дзвінків.",
+          "У черзі один стовпчик «Тривалість» на весь файл. Клік нарізає теки з таймкодом, текстом і тими самими ШІ-промптами. У заголовків стовпців є підказки."
+        ],
+        "RU": [
+          "Во время записи окно показывает, что вы говорите и что слышно. После пяти слов появляются вкладки «Оригинал» и «Улучшено», текст уходит в ИИ. Остановка или закрытие сохраняет папку рядом с записью. Язык распознавания по умолчанию русский. Если FTW на GPU, живой черновик тоже.",
+          "Если устройство вывода не выбрано, системный звук берётся с устройства Windows по умолчанию и с устройства по умолчанию для звонков.",
+          "В очереди один столбец «Длительность» на весь файл. Клик нарезает папки с таймкодом, текстом и теми же ИИ-промптами. У заголовков столбцов есть подсказки."
+        ]
+      }
+    },
+    {
       "version": "2.2.6",
       "date": "18.11.2026",
       "notes": {

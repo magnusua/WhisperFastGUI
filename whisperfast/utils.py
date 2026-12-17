@@ -86,7 +86,7 @@ QUEUE_TG_RUN_MARK = "\u27A4"  # ➤
 
 
 def queue_tree_values(num, item):
-    """Treeview row: #, remove, filename, note, AI, Telegram, start, end seg 1/2, end, status."""
+    """Treeview row: #, remove, filename, note, AI, Telegram, full duration, status."""
     path = item.get("path") or ""
     ext = os.path.splitext(path)[1].lower()
     ai_text = QUEUE_AI_RUN_MARK if item.get("processed") or ext in (".txt", ".md") else ""
@@ -98,9 +98,6 @@ def queue_tree_values(num, item):
         normalize_queue_note(item.get("note")),
         ai_text,
         tg_text,
-        item.get("start") or "",
-        item.get("end_segment_1") or "",
-        item.get("end_segment_2") or "",
         item.get("end") or "",
         queue_status_text(item),
     )

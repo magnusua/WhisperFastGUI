@@ -485,5 +485,21 @@ class TestTrayRecordingItems(unittest.TestCase):
             session._running = was
 
 
+class TestPickLoudest(unittest.TestCase):
+    def test_silent_endpoint_loses_to_the_one_that_is_playing(self):
+        import numpy as np
+
+        from whisperfast.core.wasapi_loopback import mix_playback, unique_endpoint_ids
+
+        silent = np.zeros(2, dtype=np.float32)
+        voice = np.array([0.2, 0.0], dtype=np.float32)
+        other = np.array([0.0, 0.4], dtype=np.float32)
+        mixed = mix_playback([silent, voice, other])
+        self.assertAlmostEqual(float(mixed[0]), 0.2, places=5)
+        self.assertAlmostEqual(float(mixed[1]), 0.4, places=5)
+        self.assertEqual(mix_playback([]).size, 0)
+        self.assertEqual(unique_endpoint_ids(["a", "a", "", "b"]), ["a", "b"])
+
+
 if __name__ == "__main__":
     unittest.main()

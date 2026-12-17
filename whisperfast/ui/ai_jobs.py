@@ -643,7 +643,27 @@ class AiJobQueue:
         n = len(self._open_prompt_job_ids)
         return (n * _PROMPT_CASCADE_DX, n * _PROMPT_CASCADE_DY)
 
-    def open_prompt_dialog(self, job_id):
+    def start_cut_texts(self, txt_paths, prompts=None):
+        """Run the same prompts on each cut transcript, one after another.
+
+        An empty prompt list opens one chooser; that choice is applied to every path.
+        """
+        paths = [os.path.abspath(p) for p in (txt_paths or []) if p]
+        if not paths:
+            return
+        prompts = list(prompts or [])
+        if prompts:
+            provider = normalize_provider_id(self.app.ai_provider.get())
+            for path in paths:
+                job_id = self.register_job(path)
+                job = self._jobs[job_id]
+                job["status"] = "running"
+                self.start_after_prompt_choice(job, prompts, provider)
+            return
+        job_id = self.register_job(paths[0])
+        self.open_prompt_dialog(job_id, also_paths=paths[1:])
+
+    def open_prompt_dialog(self, job_id, also_paths=None):
         """Відкриває (або піднімає) вікно вибору промптів для job. Кілька вікон — ОК."""
         app = self.app
         job = self._jobs.get(job_id)
@@ -705,6 +725,11 @@ class AiJobQueue:
                 return
             job["status"] = "running"
             self.start_after_prompt_choice(job, selected, provider_id)
+            for extra in also_paths or []:
+                extra_id = self.register_job(extra)
+                extra_job = self._jobs[extra_id]
+                extra_job["status"] = "running"
+                self.start_after_prompt_choice(extra_job, selected, provider_id)
 
         dialog = ui_dialogs.show_ai_prompts_dialog(
             app,

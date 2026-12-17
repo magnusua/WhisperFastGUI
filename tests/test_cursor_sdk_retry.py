@@ -231,5 +231,42 @@ class TestRunSdkOneNetworkRetry(unittest.TestCase):
             self.assertEqual(_FakeClient.launched, 5)
 
 
+class TestWindowsDiscoveryReader(unittest.TestCase):
+    def test_reader_accepts_the_sdk_stderr_buffer(self):
+        import inspect
+        import os
+
+        import cursor_sdk._bridge as bridge
+        from cursor_sdk._bridge_stderr import StderrLines
+
+        from whisperfast.postprocess.cursor_postprocess import _prepare_cursor_sdk
+
+        sys._wf_cursor_sdk_bridge_patched = False
+        _prepare_cursor_sdk()
+        self.assertIn("lines", inspect.signature(bridge._read_discovery).parameters)
+        if sys.platform != "win32":
+            return
+
+        read_fd, write_fd = os.pipe()
+        os.write(write_fd, b'cursor-sdk-bridge ready {"token": "abc"}\nextra\n')
+        os.close(write_fd)
+
+        class _Proc:
+            def __init__(self):
+                self.stderr = os.fdopen(read_fd, "rb", buffering=0)
+
+            def poll(self):
+                return None
+
+        proc = _Proc()
+        try:
+            lines = StderrLines()
+            found = bridge._read_discovery(proc, 2.0, lines)
+        finally:
+            proc.stderr.close()
+        self.assertEqual(found.get("token"), "abc")
+        self.assertEqual(lines.pop_line(), "extra\n")
+
+
 if __name__ == "__main__":
     unittest.main()

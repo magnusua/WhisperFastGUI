@@ -6,6 +6,27 @@ from whisperfast.i18n import t
 # Задержка показа подсказки (мс)
 TOOLTIP_DELAY_MS = 1000
 
+# Підказки заголовків черги і значень стовпчика тривалості.
+QUEUE_HEADER_TIPS = {
+    "num": "tooltip_col_num",
+    "remove": "tooltip_clear_queue",
+    "filename": "tooltip_col_filename",
+    "note": "tooltip_col_note",
+    "ai": "tooltip_col_ai",
+    "tg": "tooltip_col_tg",
+    "duration": "tooltip_col_duration",
+    "status": "tooltip_col_status",
+}
+
+
+def queue_hover_tip_key(region, column):
+    """Translation key for a queue heading or a duration cell. Empty if none."""
+    if region == "heading":
+        return QUEUE_HEADER_TIPS.get(column or "", "")
+    if region == "cell" and column == "duration":
+        return "tooltip_duration_value"
+    return ""
+
 # Ширина, под которую спроектирован интерфейс; при меньшей ширине окна масштаб уменьшается
 UI_DESIGN_WIDTH = 1050
 UI_MIN_SCALE = 0.5

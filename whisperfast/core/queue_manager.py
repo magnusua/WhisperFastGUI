@@ -497,6 +497,7 @@ class QueueController:
                 iid=str(i),
                 values=queue_tree_values(i + 1, q),
             )
+        self._notify_tree_refreshed()
 
     def _update_treeview_row(self, idx: int) -> None:
         """Update one row's displayed values in place instead of rebuilding
@@ -521,6 +522,7 @@ class QueueController:
             iid,
             values=queue_tree_values(idx + 1, q),
         )
+        self._notify_tree_refreshed()
 
     # --- Mutations ---
 
@@ -546,6 +548,16 @@ class QueueController:
         if self.queue_list is not None:
             self.queue_list.delete(*self.queue_list.get_children())
         self.save_to_file()
+        self._notify_tree_refreshed()
+
+    def _notify_tree_refreshed(self):
+        cb = getattr(self, "on_tree_refreshed", None)
+        if not callable(cb):
+            return
+        try:
+            cb()
+        except Exception:
+            pass
 
     def delete_indices(self, indices):
         for idx in sorted(set(indices), reverse=True):

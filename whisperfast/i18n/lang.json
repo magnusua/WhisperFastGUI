@@ -35,9 +35,9 @@
     "RU": "Whisper"
   },
   "tooltip_queue_header": {
-    "EN": "Table: add files (buttons or drag & drop), select a row and press Start to transcribe.\n• Columns: Start = from time (default 00:00:00); End = to time (default = full file); End seg. 1/2 = optional segment boundaries.\n• Double-click a row to edit time range (Start, End seg 1/2, End). Only the [Start — End] range is transcribed; use segments to process one file in parts (e.g. 0–20 min in one language, 20–60 min in another).\n• Shift + click a row to open file location in the file manager (Windows: open folder and select file).\n• Queue is saved to request_queue.json and restored on startup.",
-    "UK": "Таблиця: додайте файли (кнопки або перетягування), виберіть рядок і натисніть Старт для транскрибації.\n• Колонки: Початок = час початку (за замовч. 00:00:00); Кінець = час кінця (за замовч. — тривалість файлу); Кінець відр. 1/2 = необов’язкові межі відрізків.\n• Подвійний клік по рядку — редагування діапазону (Початок, Кінець відр. 1/2, Кінець). Обробляється лише діапазон [Початок — Кінець]; відрізки дозволяють обробити один файл частинами (напр. 0–20 хв однією мовою, 20–60 хв іншою).\n• Shift + клік по рядку — відкрити розташування файлу у файловому менеджері (у Windows папка відкривається з виділенням файлу).\n• Черга зберігається в request_queue.json і відновлюється при запуску.",
-    "RU": "Таблица: добавьте файлы (кнопки или перетаскивание), выберите строку и нажмите Старт для транскрибации.\n• Колонки: Начало = время начала (по умолч. 00:00:00); Конец = время конца (по умолч. — длительность файла); Конец отр. 1/2 = необязательные границы отрезков.\n• Двойной клик по строке — редактирование диапазона (Начало, Конец отр. 1/2, Конец). Обрабатывается только диапазон [Начало — Конец]; отрезки позволяют обработать один файл частями (напр. 0–20 мин на одном языке, 20–60 мин на другом).\n• Shift + клик по строке — открыть расположение файла в файловом менеджере (в Windows папка открывается с выделением файла).\n• Очередь сохраняется в request_queue.json и восстанавливается при запуске."
+    "EN": "Table: add files (buttons or drag & drop), select a row and press Start to transcribe the whole file.\n• Duration is the full length. Click it to open a cut window for that file. Several files can be open at once. The window starts with one segment set to the full file. Change the time and press Execute to save a new segment. Execute without a change asks you to change the time. Closing the window does nothing.\n• Also create text and run AI slices an existing subtitle file into TXT and runs the same AI prompts again. Each segment is a timecode folder next to the original.\n• Shift + click a row to open file location in the file manager (Windows: open folder and select file).\n• Queue is saved to request_queue.json and restored on startup.",
+    "UK": "Таблиця: додайте файли (кнопки або перетягування), виберіть рядок і натисніть Старт, щоб транскрибувати файл цілком.\n• Тривалість — повна довжина. Клік по ній відкриває вікно нарізки цього файлу. Кілька файлів можуть бути відкриті разом. На старті один відрізок уже стоїть на весь файл. Змініть час і натисніть Виконати, щоб зберегти новий відрізок. Виконати без зміни просить змінити час. Закриття вікна нічого не робить.\n• Галочка «також текст і ШІ» ріже наявні субтитри в TXT і знову запускає ті самі ШІ-промпти. Кожен відрізок — каталог із таймкодом поруч із оригіналом.\n• Shift + клік по рядку — відкрити розташування файлу у файловому менеджері (у Windows папка відкривається з виділенням файлу).\n• Черга зберігається в request_queue.json і відновлюється при запуску.",
+    "RU": "Таблица: добавьте файлы (кнопки или перетаскивание), выберите строку и нажмите Старт, чтобы транскрибировать файл целиком.\n• Длительность — полная длина. Клик по ней открывает окно нарезки этого файла. Несколько файлов могут быть открыты сразу. Сначала один отрезок уже стоит на весь файл. Измените время и нажмите Выполнить, чтобы сохранить новый отрезок. Выполнить без изменения просит изменить время. Закрытие окна ничего не делает.\n• Галочка «также текст и ИИ» режет имеющиеся субтитры в TXT и заново запускает те же ИИ-промпты. Каждый отрезок — каталог с таймкодом рядом с оригиналом.\n• Shift + клик по строке — открыть расположение файла в файловом менеджере (в Windows папка открывается с выделением файла).\n• Очередь сохраняется в request_queue.json и восстанавливается при запуске."
   },
   "col_num": {
     "EN": "#",
@@ -83,6 +83,11 @@
     "EN": "End",
     "UK": "Кінець",
     "RU": "Конец"
+  },
+  "col_duration": {
+    "EN": "Duration",
+    "UK": "Тривалість",
+    "RU": "Длительность"
   },
   "col_status": {
     "EN": "Status",
@@ -2694,6 +2699,46 @@
     "UK": "Видалити всі файли з черги.",
     "RU": "Удалить все файлы из очереди."
   },
+  "tooltip_col_num": {
+    "EN": "Position in the queue.",
+    "UK": "Номер у черзі.",
+    "RU": "Номер в очереди."
+  },
+  "tooltip_col_filename": {
+    "EN": "File name. Shift+click opens the file in the file manager.",
+    "UK": "Назва файлу. Shift+клік відкриває файл у провіднику.",
+    "RU": "Имя файла. Shift+щелчок открывает файл в проводнике."
+  },
+  "tooltip_col_note": {
+    "EN": "Short note. Double-click the cell to edit it.",
+    "UK": "Коротка нотатка. Подвійний клік по комірці — редагувати.",
+    "RU": "Краткая заметка. Двойной щелчок по ячейке — править."
+  },
+  "tooltip_col_ai": {
+    "EN": "Run AI for this row. The header runs AI for the queue.",
+    "UK": "Запустити ШІ для цього рядка. Заголовок — ШІ для всієї черги.",
+    "RU": "Запустить ИИ для этой строки. Заголовок — ИИ для всей очереди."
+  },
+  "tooltip_col_tg": {
+    "EN": "Send this row to Telegram. The header sends the queue.",
+    "UK": "Надіслати цей рядок у Telegram. Заголовок надсилає всю чергу.",
+    "RU": "Отправить эту строку в Telegram. Заголовок отправляет всю очередь."
+  },
+  "tooltip_col_duration": {
+    "EN": "Full length of the file. Click a time to cut it into segments.",
+    "UK": "Повна довжина файлу. Клік по часу відкриває нарізку на відрізки.",
+    "RU": "Полная длина файла. Клик по времени открывает нарезку на отрезки."
+  },
+  "tooltip_col_status": {
+    "EN": "Waiting, done, AI, Telegram, or the error text.",
+    "UK": "Очікування, готово, ШІ, Telegram або текст помилки.",
+    "RU": "Ожидание, готово, ИИ, Telegram или текст ошибки."
+  },
+  "tooltip_duration_value": {
+    "EN": "Full file length. Click to open the cut window for this file.",
+    "UK": "Повна тривалість файлу. Клік відкриває вікно нарізки цього файлу.",
+    "RU": "Полная длительность файла. Клик открывает окно нарезки этого файла."
+  },
   "tooltip_play_sound": {
     "EN": "Play a sound when the transcription queue is finished. If «To Cursor» is enabled, the sound waits until Cursor post-processing of all files is finished too. A green icon is on; a black icon is off.",
     "UK": "Відтворити звук після завершення черги транскрибації. Якщо увімкнено «У Cursor», звук чекає також завершення постпроцесингу всіх файлів у Cursor. Зелена іконка — увімкнено, чорна — вимкнено.",
@@ -4101,20 +4146,125 @@
     "UK": "Живий прев’ю транскрипту (tiny/base, не зберігається)",
     "RU": "Живое превью транскрипта (tiny/base, не сохраняется)"
   },
+  "live_preview_model": {
+    "EN": "Live transcript model",
+    "UK": "Модель живого транскрипту",
+    "RU": "Модель живого транскрипта"
+  },
   "live_preview_title": {
-    "EN": "Live preview",
-    "UK": "Живий прев’ю",
-    "RU": "Живое превью"
+    "EN": "Live transcript",
+    "UK": "Живий транскрипт",
+    "RU": "Живой транскрипт"
+  },
+  "live_you": {
+    "EN": "you:",
+    "UK": "говориш:",
+    "RU": "говоришь:"
+  },
+  "live_them": {
+    "EN": "they:",
+    "UK": "говорять:",
+    "RU": "говорят:"
   },
   "live_preview_hint": {
-    "EN": "Disposable preview. Errors here do not stop recording.",
-    "UK": "Тимчасовий прев’ю. Помилки тут не зупиняють запис.",
-    "RU": "Временное превью. Ошибки здесь не останавливают запись."
+    "EN": "Draft while you record. After more than five words this window shows the original and an AI cleanup. Closing it does not stop recording; the text is saved in a folder next to the recording.",
+    "UK": "Чорновик під час запису. Після п’яти слів тут будуть оригінал і текст, покращений ШІ. Закриття вікна не зупиняє запис; текст зберігається в теку поряд із записом.",
+    "RU": "Черновик во время записи. После пяти слов здесь будут оригинал и текст, улучшенный ИИ. Закрытие окна не останавливает запись; текст сохраняется в папку рядом с записью."
+  },
+  "live_preview_hint_ai": {
+    "EN": "Both tabs can be edited. Closing this window or stopping the recording saves the files. An edit keeps the original and the edited copy.",
+    "UK": "Обидві вкладки можна редагувати. Закриття вікна або зупинка запису зберігає файли. Якщо текст змінено, зберігаються і початковий, і відредагований варіанти.",
+    "RU": "Обе вкладки можно редактировать. Закрытие окна или остановка записи сохраняет файлы. Если текст изменён, сохраняются и исходный, и отредактированный варианты."
+  },
+  "live_tab_original": {
+    "EN": "Original",
+    "UK": "Оригінал",
+    "RU": "Оригинал"
+  },
+  "live_tab_ai": {
+    "EN": "Improved",
+    "UK": "Покращено",
+    "RU": "Улучшено"
+  },
+  "live_ai_working": {
+    "EN": "AI is cleaning the latest part…",
+    "UK": "ШІ покращує останній уривок…",
+    "RU": "ИИ улучшает последний фрагмент…"
+  },
+  "live_ai_need_key": {
+    "EN": "No AI key for this provider. The original is still saved.",
+    "UK": "Немає ключа ШІ для цього провайдера. Оригінал усе одно зберігається.",
+    "RU": "Нет ключа ИИ для этого провайдера. Оригинал всё равно сохраняется."
+  },
+  "live_ai_error": {
+    "EN": "AI: {error}",
+    "UK": "ШІ: {error}",
+    "RU": "ИИ: {error}"
+  },
+  "live_saved": {
+    "EN": "Live transcript saved: {path}",
+    "UK": "Живий транскрипт збережено: {path}",
+    "RU": "Живой транскрипт сохранён: {path}"
+  },
+  "cut_window_title": {
+    "EN": "Cut — {name}",
+    "UK": "Нарізка — {name}",
+    "RU": "Нарезка — {name}"
+  },
+  "cut_segment": {
+    "EN": "Segment {n}",
+    "UK": "Відрізок {n}",
+    "RU": "Отрезок {n}"
+  },
+  "cut_execute": {
+    "EN": "Execute",
+    "UK": "Виконати",
+    "RU": "Выполнить"
+  },
+  "cut_also_text": {
+    "EN": "Also create text and run AI",
+    "UK": "також текст і ШІ",
+    "RU": "также текст и ИИ"
+  },
+  "cut_need_change": {
+    "EN": "Change the time to cut a new segment.",
+    "UK": "Змініть час, щоб нарізати новий відрізок.",
+    "RU": "Измените время, чтобы нарезать новый отрезок."
+  },
+  "cut_invalid_time": {
+    "EN": "Enter a start and end inside the file, with the start before the end.",
+    "UK": "Вкажіть початок і кінець у межах файлу, початок раніше за кінець.",
+    "RU": "Укажите начало и конец внутри файла, начало раньше конца."
+  },
+  "cut_no_srt": {
+    "EN": "No subtitles next to {name} — text and AI were skipped.",
+    "UK": "Поруч із {name} немає субтитрів — текст і ШІ пропущено.",
+    "RU": "Рядом с {name} нет субтитров — текст и ИИ пропущены."
+  },
+  "cut_saved": {
+    "EN": "Cut saved: {name}",
+    "UK": "Відрізок збережено: {name}",
+    "RU": "Отрезок сохранён: {name}"
+  },
+  "cut_failed": {
+    "EN": "Could not cut {name}: {error}",
+    "UK": "Не вдалося нарізати {name}: {error}",
+    "RU": "Не удалось нарезать {name}: {error}"
   },
   "live_preview_waiting": {
     "EN": "Waiting for audio…",
     "UK": "Очікування аудіо…",
     "RU": "Ожидание аудио…"
+  },
+  "live_preview_loading": {
+    "EN": "Loading the recognition model…",
+    "UK": "Завантажую модель розпізнавання…",
+    "RU": "Загружаю модель распознавания…"
+  },
+  "live_preview_decoding": {
+    "EN": "Recognizing…",
+    "UK": "Розпізнаю…",
+    "RU": "Распознаю…"
   },
   "on_stop_hook": {
     "EN": "Command after Stop ({path} = file)",

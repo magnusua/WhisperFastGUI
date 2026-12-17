@@ -312,45 +312,41 @@ def _prepare_cursor_sdk() -> None:
     if getattr(sys, "_wf_cursor_sdk_bridge_patched", False):
         return
 
-    import codecs
     import time
-    from typing import Any, Mapping
+    from typing import Mapping
 
     import cursor_sdk._bridge as bridge
 
-    def _read_discovery_windows(process, timeout: float) -> Mapping[str, Any]:
+    def _read_discovery_windows(process, timeout: float, lines=None) -> Mapping[str, Any]:
+        # The SDK passes a StderrLines buffer and keeps whatever arrives after
+        # the discovery line. selectors.DefaultSelector misses Windows pipes.
         if process.stderr is None:
             raise bridge.CursorSDKError("Bridge process stderr is unavailable")
+        buffered = lines if lines is not None else bridge.StderrLines()
         stderr_fd = process.stderr.fileno()
         was_blocking = os.get_blocking(stderr_fd)
         os.set_blocking(stderr_fd, False)
         try:
-            decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
             deadline = time.monotonic() + timeout
             stderr_lines: list[str] = []
-            pending = ""
 
             def drain_available():
-                nonlocal pending
                 while True:
                     try:
                         chunk = os.read(stderr_fd, 8192)
                     except BlockingIOError:
                         return None
                     if not chunk:
-                        final_text = decoder.decode(b"", final=True)
-                        if final_text:
-                            pending += final_text
-                        if pending:
-                            line = pending
-                            pending = ""
-                            stderr_lines.append(line)
-                            return bridge.parse_discovery_line(line)
+                        last = buffered.finish()
+                        if last is not None:
+                            stderr_lines.append(last)
+                            return bridge.parse_discovery_line(last)
                         return None
-                    pending += decoder.decode(chunk)
-                    while "\n" in pending:
-                        line, pending = pending.split("\n", 1)
-                        line += "\n"
+                    buffered.feed(chunk)
+                    while True:
+                        line = buffered.pop_line()
+                        if line is None:
+                            break
                         stderr_lines.append(line)
                         discovery = bridge.parse_discovery_line(line)
                         if discovery is not None:
@@ -365,10 +361,11 @@ def _prepare_cursor_sdk() -> None:
                     discovery = drain_available()
                     if discovery is not None:
                         return discovery
+                    tail = buffered.finish() or ""
                     raise bridge.CursorSDKError(
                         f"Bridge exited before discovery with status {exit_code}: "
                         + "".join(stderr_lines)
-                        + pending
+                        + tail
                     )
                 time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
             raise bridge.CursorSDKError("Timed out waiting for bridge discovery")

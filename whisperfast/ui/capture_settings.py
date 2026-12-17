@@ -409,12 +409,11 @@ def show_capture_settings_dialog(app):
     maxd = _int("capture_max_duration_s", 0)
     ttk.Label(other, text=t("capture_max_duration")).pack(anchor="w", pady=(6, 0))
     placeholder_entry(other, maxd, "ph_seconds", width=10).pack(anchor="w")
-    live = _bool("live_preview_enabled", False)
-    ttk.Checkbutton(other, text=t("live_preview_enabled"), variable=live).pack(anchor="w", pady=(8, 0))
-    live_m = _str("live_preview_model", "tiny")
-    ttk.Combobox(other, textvariable=live_m, values=("tiny", "base"), state="readonly", width=10).pack(
-        anchor="w"
-    )
+    live_m = _str("live_preview_model", "base")
+    ttk.Label(other, text=t("live_preview_model")).pack(anchor="w", pady=(8, 0))
+    ttk.Combobox(
+        other, textvariable=live_m, values=("tiny", "base", "small"), state="readonly", width=10
+    ).pack(anchor="w")
     hook = _str("on_stop_hook", "")
     ttk.Label(other, text=t("on_stop_hook")).pack(anchor="w", pady=(8, 0))
     placeholder_entry(other, hook, "ph_hook").pack(fill="x")

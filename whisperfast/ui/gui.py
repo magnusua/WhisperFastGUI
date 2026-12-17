@@ -60,7 +60,7 @@ if sys.platform == "win32":
 from whisperfast.config import (
     APP_VERSION, APP_DATE, BASE_DIR, RESOURCES_DIR,
     LANG_AUTO_VALUE, SUPPORTED_LANGUAGES,
-    DEFAULT_START_TIMESTAMP, DEFAULT_MODEL,
+    DEFAULT_MODEL,
     get_whisper_cache_dir,
 )
 from whisperfast.utils import normalize_display_path, normalize_queue_note
@@ -104,6 +104,7 @@ from whisperfast import autostart as win_autostart
 from whisperfast.ui.widgets import (
     Tooltip,
     placeholder_entry,
+    queue_hover_tip_key,
     TOOLTIP_DELAY_MS,
     UI_DESIGN_WIDTH,
     UI_MIN_SCALE,
@@ -191,7 +192,7 @@ class WhisperGUI:
         # Переменные интерфейса
         self.device_mode = tk.StringVar(value="AUTO")
         self.keep_gpu_awake = tk.BooleanVar(value=False)
-        self.lang_mode = tk.StringVar(value=LANG_AUTO_VALUE)  # AUTO для языка транскрипции
+        self.lang_mode = tk.StringVar(value="ru")
         self.output_dir = tk.StringVar()
         self.output_mode = tk.StringVar(value="beside")  # beside | custom | named_folder | custom_named
         self.output_named_folder = tk.StringVar(value="{basename}")
@@ -370,6 +371,18 @@ class WhisperGUI:
         self.ai_prompt_rules = normalize_prompt_rules(saved.get("ai_prompt_rules"))
         self.tray_mode.set(saved.get("tray_mode", "panel"))
         self.whisper_model.set(saved.get("whisper_model", DEFAULT_MODEL) or DEFAULT_MODEL)
+        from whisperfast.core.live_preview import normalize_preview_language, set_preview_language
+
+        if "lang_mode" in saved:
+            stored = saved.get("lang_mode")
+            if str(stored or "").strip().lower() in ("none", "auto"):
+                self.lang_mode.set(LANG_AUTO_VALUE)
+            else:
+                code = normalize_preview_language(stored)
+                self.lang_mode.set(code or LANG_AUTO_VALUE)
+        else:
+            self.lang_mode.set("ru")
+        set_preview_language(self.lang_mode.get())
         self.has_nvidia = bool(saved.get("has_nvidia", False))
         self.gpu_model = (saved.get("gpu_model") or "").strip()
         has_nvidia, gpu_name = refresh_gpu_settings()
@@ -492,6 +505,12 @@ class WhisperGUI:
         def apply_choice():
             self.lang_mode.set(self._recog_lang_value(chosen.get()))
             toolbar_icons.apply_recog_state(self)
+            try:
+                from whisperfast.core.live_preview import set_preview_language
+
+                set_preview_language(self.lang_mode.get())
+            except Exception:
+                pass
             self._persist_settings()
             dialog.destroy()
 
@@ -568,20 +587,30 @@ class WhisperGUI:
             return False
 
     def _on_queue_heading_motion(self, event):
-        if not self._pointer_on_clear_queue_heading(event):
-            self._hide_clear_queue_heading_tip()
+        try:
+            region = self.queue_list.identify_region(event.x, event.y)
+        except tk.TclError:
+            self._hide_queue_tip()
             return
-        if getattr(self, "_clear_queue_tip_job", None) or getattr(self, "_clear_queue_tip", None):
+        key = queue_hover_tip_key(region, self._queue_column_name(event))
+        if not key:
+            self._hide_queue_tip()
             return
+        if getattr(self, "_queue_tip_key", "") == key and (
+            getattr(self, "_queue_tip_job", None) or getattr(self, "_queue_tip", None)
+        ):
+            return
+        self._hide_queue_tip()
+        self._queue_tip_key = key
         x, y = event.x_root, event.y_root
-        self._clear_queue_tip_job = self.queue_list.after(
-            TOOLTIP_DELAY_MS, lambda: self._show_clear_queue_heading_tip(x, y)
+        self._queue_tip_job = self.queue_list.after(
+            TOOLTIP_DELAY_MS, lambda: self._show_queue_tip(x, y, key)
         )
 
-    def _show_clear_queue_heading_tip(self, x, y):
-        self._clear_queue_tip_job = None
-        text = t("tooltip_clear_queue")
-        if not text:
+    def _show_queue_tip(self, x, y, key):
+        self._queue_tip_job = None
+        text = t(key)
+        if not text or text == key:
             return
         tip = tk.Toplevel(self.queue_list)
         tip.wm_overrideredirect(True)
@@ -601,29 +630,206 @@ class WhisperGUI:
         label.pack()
         tip.update_idletasks()
         tip.wm_geometry(f"+{x}+{y + 18}")
-        self._clear_queue_tip = tip
+        self._queue_tip = tip
 
-    def _hide_clear_queue_heading_tip(self, event=None):
-        job = getattr(self, "_clear_queue_tip_job", None)
+    def _hide_queue_tip(self, event=None):
+        self._queue_tip_key = ""
+        job = getattr(self, "_queue_tip_job", None)
         if job:
             try:
                 self.queue_list.after_cancel(job)
             except tk.TclError:
                 pass
-            self._clear_queue_tip_job = None
-        tip = getattr(self, "_clear_queue_tip", None)
+            self._queue_tip_job = None
+        tip = getattr(self, "_queue_tip", None)
         if tip is not None:
             try:
                 tip.destroy()
             except tk.TclError:
                 pass
-            self._clear_queue_tip = None
+            self._queue_tip = None
+
+    def _hide_clear_queue_heading_tip(self, event=None):
+        self._hide_queue_tip(event)
+
+    def _queue_yview(self, *args):
+        self.queue_list.yview(*args)
+        self._schedule_duration_gray()
+
+    def _schedule_duration_gray(self, event=None):
+        if getattr(self, "_painting_duration", False):
+            return
+        if getattr(self, "_duration_gray_job", None):
+            return
+        try:
+            self._duration_gray_job = self.queue_list.after_idle(self._paint_duration_column)
+        except tk.TclError:
+            self._duration_gray_job = None
+
+    def _paint_duration_column(self):
+        self._duration_gray_job = None
+        tree = getattr(self, "queue_list", None)
+        if tree is None:
+            return
+        self._painting_duration = True
+        try:
+            for label in getattr(self, "_duration_labels", ()) or ():
+                try:
+                    label.destroy()
+                except tk.TclError:
+                    pass
+            self._duration_labels = []
+            try:
+                if not tree.winfo_exists():
+                    return
+            except tk.TclError:
+                return
+            font = ("Segoe UI", max(6, int(9 * self._current_scale())))
+            span = self._duration_column_span(tree)
+            head_h = self._queue_heading_height(tree)
+            if span and head_h > 8:
+                x, w = span
+                self._place_duration_label(
+                    tree,
+                    x,
+                    0,
+                    max(1, w - 5),
+                    head_h,
+                    t("col_duration"),
+                    font,
+                    selected=False,
+                    heading=True,
+                )
+            selected = set(tree.selection())
+            for iid in tree.get_children():
+                try:
+                    box = tree.bbox(iid, "duration")
+                except tk.TclError:
+                    box = None
+                if not box:
+                    continue
+                cx, cy, cw, ch = box
+                self._place_duration_label(
+                    tree,
+                    cx,
+                    cy,
+                    cw,
+                    ch,
+                    tree.set(iid, "duration"),
+                    font,
+                    selected=iid in selected,
+                    heading=False,
+                )
+        finally:
+            self._painting_duration = False
+
+    def _duration_column_span(self, tree):
+        """Pixel x and width of the Duration column, including a stretched layout."""
+        try:
+            width = max(tree.winfo_width(), 1)
+            names = list(tree["columns"])
+        except tk.TclError:
+            return None
+
+        def name_at(px):
+            col = tree.identify_column(px)
+            if not col or not str(col).startswith("#"):
+                return ""
+            try:
+                idx = int(str(col)[1:]) - 1
+            except ValueError:
+                return ""
+            if 0 <= idx < len(names):
+                return names[idx]
+            return ""
+
+        hits = [px for px in range(0, width, 3) if name_at(px) == "duration"]
+        if not hits:
+            return None
+        return hits[0], hits[-1] - hits[0] + 3
+
+    def _queue_heading_height(self, tree):
+        try:
+            limit = max(tree.winfo_height(), 1)
+        except tk.TclError:
+            return 0
+        height = 0
+        for y in range(0, min(limit, 80)):
+            try:
+                region = tree.identify_region(4, y)
+            except tk.TclError:
+                break
+            if region == "heading":
+                height = y + 1
+            elif height:
+                break
+        return height
+
+    def _place_duration_label(self, tree, x, y, w, h, text, font, selected, heading):
+        bg = "#d9d9d9" if selected else "#e8e8e8"
+        label = tk.Label(
+            tree,
+            text=text,
+            bg=bg,
+            fg="#444444",
+            font=font,
+            anchor="center",
+            padx=2,
+        )
+        label.place(x=x, y=y, width=w, height=h)
+        label.configure(takefocus=0)
+        self._duration_labels.append(label)
+
+        def relay(handler):
+            def _call(event, fn=handler):
+                return self._relay_tree_event(event, fn)
+            return _call
+
+        label.bind("<Motion>", relay(self._on_queue_heading_motion))
+        label.bind("<Button-1>", relay(self.on_drag_start))
+        label.bind("<ButtonRelease-1>", relay(self._on_queue_button_release))
+        label.bind("<B1-Motion>", relay(self.on_drag_motion))
+        label.bind("<Shift-Button-1>", relay(self._on_queue_shift_click))
+        label.bind("<Double-1>", relay(self._on_queue_row_double_click))
+        label.bind("<Button-3>", relay(self._on_queue_context_menu))
+        label.bind("<MouseWheel>", self._duration_overlay_wheel)
+        if heading:
+            return
+
+    def _duration_overlay_wheel(self, event):
+        step = int(-event.delta / 120) if event.delta else 0
+        if step == 0:
+            step = -1 if event.delta > 0 else 1
+        self.queue_list.yview_scroll(step, "units")
+        self._schedule_duration_gray()
+        return "break"
+
+    def _relay_tree_event(self, event, handler):
+        tree = self.queue_list
+        try:
+            x = event.x_root - tree.winfo_rootx()
+            y = event.y_root - tree.winfo_rooty()
+        except tk.TclError:
+            return None
+        fake = type("E", (), {})()
+        fake.x = x
+        fake.y = y
+        fake.x_root = event.x_root
+        fake.y_root = event.y_root
+        fake.state = getattr(event, "state", 0)
+        fake.widget = tree
+        fake.delta = getattr(event, "delta", 0)
+        try:
+            tree.focus_set()
+        except tk.TclError:
+            pass
+        return handler(fake)
 
     def _refresh_queue_treeview(self):
         self.queue_ctrl.refresh_treeview()
 
     def _on_queue_row_double_click(self, event):
-        """Редактирование диапазона времени по двойному клику; колонка «Кратко» — прямо в ячейке."""
+        """Колонка «Коротко» редагується в комірці. Час нарізки — окреме вікно по кліку на тривалість."""
         iid = self.queue_list.identify_row(event.y)
         if not iid:
             return
@@ -633,53 +839,8 @@ class WhisperGUI:
             return
         if idx < 0 or idx >= len(self.queue):
             return
-        if self._queue_column_name(event) in ("remove", "tg"):
-            return
         if self._queue_column_name(event) == "note":
             self._edit_queue_note_cell(iid, idx)
-            return
-        if self._queue_column_name(event) == "ai":
-            return
-        row = self.queue[idx]
-        d = tk.Toplevel(self.root)
-        d.title(t("edit_row_title"))
-        d.transient(self.root)
-        d.grab_set()
-        note_var = tk.StringVar(value=row.get("note") or "")
-        start_var = tk.StringVar(value=row["start"])
-        seg1_var = tk.StringVar(value=row.get("end_segment_1", ""))
-        seg2_var = tk.StringVar(value=row.get("end_segment_2", ""))
-        end_var = tk.StringVar(value=row["end"])
-        ttk.Label(d, text=t("col_note")).grid(row=0, column=0, padx=5, pady=3, sticky="w")
-        e_note = placeholder_entry(d, note_var, "ph_note", width=42)
-        e_note.grid(row=0, column=1, padx=5, pady=3, sticky="we")
-        ttk.Label(d, text=t("col_start")).grid(row=1, column=0, padx=5, pady=3, sticky="w")
-        placeholder_entry(d, start_var, "ph_time", width=14).grid(row=1, column=1, padx=5, pady=3, sticky="w")
-        ttk.Label(d, text=t("col_end_seg1")).grid(row=2, column=0, padx=5, pady=3, sticky="w")
-        placeholder_entry(d, seg1_var, "ph_time", width=14).grid(row=2, column=1, padx=5, pady=3, sticky="w")
-        ttk.Label(d, text=t("col_end_seg2")).grid(row=3, column=0, padx=5, pady=3, sticky="w")
-        placeholder_entry(d, seg2_var, "ph_time", width=14).grid(row=3, column=1, padx=5, pady=3, sticky="w")
-        ttk.Label(d, text=t("col_end")).grid(row=4, column=0, padx=5, pady=3, sticky="w")
-        placeholder_entry(d, end_var, "ph_time", width=14).grid(row=4, column=1, padx=5, pady=3, sticky="w")
-        d.grid_columnconfigure(1, weight=1)
-
-        def apply_and_close():
-            note = normalize_queue_note(note_var.get())
-            self.queue_ctrl.update_row(
-                idx,
-                note=note,
-                start=(start_var.get() or "").strip() or DEFAULT_START_TIMESTAMP,
-                end_segment_1=(seg1_var.get() or "").strip(),
-                end_segment_2=(seg2_var.get() or "").strip(),
-                end=(end_var.get() or "").strip() or row["end"],
-            )
-            self._sync_queue_note(idx, note)
-            d.destroy()
-
-        ttk.Button(d, text=t("close"), command=d.destroy).grid(row=5, column=0, padx=5, pady=8)
-        ttk.Button(d, text=t("ok"), command=apply_and_close).grid(row=5, column=1, padx=5, pady=8, sticky="e")
-        self._center_toplevel(d)
-        e_note.focus_set()
 
     def _edit_queue_note_cell(self, iid, idx):
         prev = getattr(self, "_queue_note_editor", None)
@@ -929,7 +1090,7 @@ class WhisperGUI:
 
         q_frame = ttk.Frame(main)
         q_frame.pack(fill="both", expand=True, pady=(2, 2))
-        cols = ("num", "remove", "filename", "note", "ai", "tg", "start", "end_seg1", "end_seg2", "end", "status")
+        cols = ("num", "remove", "filename", "note", "ai", "tg", "duration", "status")
         self.queue_list = ttk.Treeview(q_frame, columns=cols, show="headings", height=8, selectmode="extended")
         self.queue_list.heading("num", text=t("col_num"))
         self._set_remove_column_heading()
@@ -937,10 +1098,7 @@ class WhisperGUI:
         self.queue_list.heading("note", text=t("col_note"))
         self._set_ai_column_heading()
         self._set_tg_column_heading()
-        self.queue_list.heading("start", text=t("col_start"))
-        self.queue_list.heading("end_seg1", text=t("col_end_seg1"))
-        self.queue_list.heading("end_seg2", text=t("col_end_seg2"))
-        self.queue_list.heading("end", text=t("col_end"))
+        self.queue_list.heading("duration", text=t("col_duration"))
         self.queue_list.heading("status", text=t("col_status"))
         self.queue_list.column("num", width=28, minwidth=28, stretch=False, anchor="center")
         self.queue_list.column("remove", width=26, minwidth=26, stretch=False, anchor="center")
@@ -948,21 +1106,25 @@ class WhisperGUI:
         self.queue_list.column("note", width=180, minwidth=80)
         self.queue_list.column("ai", width=28, minwidth=28, stretch=False, anchor="center")
         self.queue_list.column("tg", width=28, minwidth=28, stretch=False, anchor="center")
-        self.queue_list.column("start", width=90)
-        self.queue_list.column("end_seg1", width=90)
-        self.queue_list.column("end_seg2", width=90)
-        self.queue_list.column("end", width=90)
+        self.queue_list.column("duration", width=88, minwidth=88, stretch=False, anchor="center")
         self.queue_list.column("status", width=88, minwidth=72, stretch=False)
-        scroll_q = ttk.Scrollbar(q_frame, orient="vertical", command=self.queue_list.yview)
+        scroll_q = ttk.Scrollbar(q_frame, orient="vertical", command=self._queue_yview)
         self.queue_list.configure(yscrollcommand=scroll_q.set)
         self.queue_list.pack(side="left", fill="both", expand=True, padx=2, pady=2)
         scroll_q.pack(side="right", fill="y")
         self.queue_list.bind("<Double-1>", self._on_queue_row_double_click)
         self.queue_list.bind("<Button-1>", self.on_drag_start)
         self.queue_list.bind("<Motion>", self._on_queue_heading_motion, add="+")
-        self.queue_list.bind("<Leave>", self._hide_clear_queue_heading_tip, add="+")
-        self._clear_queue_tip_job = None
-        self._clear_queue_tip = None
+        self.queue_list.bind("<Leave>", self._hide_queue_tip, add="+")
+        self.queue_list.bind("<MouseWheel>", self._schedule_duration_gray, add="+")
+        self.queue_list.bind("<Configure>", self._schedule_duration_gray, add="+")
+        self.queue_list.bind("<<TreeviewSelect>>", self._schedule_duration_gray, add="+")
+        self._queue_tip_job = None
+        self._queue_tip = None
+        self._queue_tip_key = ""
+        self._duration_labels = []
+        self._duration_gray_job = None
+        self.queue_ctrl.on_tree_refreshed = self._schedule_duration_gray
         self.queue_list.bind("<ButtonRelease-1>", self._on_queue_button_release)
         self.queue_list.bind("<Shift-Button-1>", self._on_queue_shift_click)
         self.queue_list.bind("<B1-Motion>", self.on_drag_motion)
@@ -3053,6 +3215,7 @@ class WhisperGUI:
             "capture_consent_shown": bool(self.capture_consent_shown.get()),
             "tray_mode": self.tray_mode.get(),
             "whisper_model": self.whisper_model.get(),
+            "lang_mode": self.lang_mode.get(),
             "has_nvidia": self.has_nvidia,
             "gpu_model": self.gpu_model,
         }
@@ -3471,6 +3634,8 @@ class WhisperGUI:
             self.queue_ctrl.add_files(file_paths)
 
     def on_drag_start(self, event):
+        self._press_column = self._queue_column_name(event)
+        self._press_index = -1
         if self._queue_column_name(event) == "remove":
             self._drag_iid = None
             self._drag_index = -1
@@ -3498,6 +3663,7 @@ class WhisperGUI:
             self._drag_index = self.queue_list.index(iid) if iid else -1
         except tk.TclError:
             self._drag_index = -1
+        self._press_index = self._drag_index
 
     def _queue_column_name(self, event):
         """Column id under the pointer. Uses Treeview column names, not header labels (locale-safe)."""
@@ -3521,8 +3687,22 @@ class WhisperGUI:
         return ""
 
     def _on_queue_button_release(self, event):
-        # Kept for binding compatibility; AI/TG run on Button-1.
-        return
+        # AI/TG run on Button-1. A click that stays on Duration opens the cutter.
+        if getattr(self, "_press_column", "") != "duration":
+            return
+        press = getattr(self, "_press_index", -1)
+        if press < 0 or self._queue_column_name(event) != "duration":
+            return
+        iid = self.queue_list.identify_row(event.y)
+        try:
+            idx = self.queue_list.index(iid) if iid else -1
+        except tk.TclError:
+            return
+        if idx != press:
+            return
+        from whisperfast.ui.segment_cut_ui import show_segment_cut_window
+
+        show_segment_cut_window(self, idx)
 
     @staticmethod
     def _dialog_choice_is_yes(choice) -> bool:
@@ -3837,11 +4017,9 @@ class WhisperGUI:
         self.queue_list.heading("note", text=t("col_note"))
         self._set_ai_column_heading()
         self._set_tg_column_heading()
-        self.queue_list.heading("start", text=t("col_start"))
-        self.queue_list.heading("end_seg1", text=t("col_end_seg1"))
-        self.queue_list.heading("end_seg2", text=t("col_end_seg2"))
-        self.queue_list.heading("end", text=t("col_end"))
+        self.queue_list.heading("duration", text=t("col_duration"))
         self.queue_list.heading("status", text=t("col_status"))
+        self._schedule_duration_gray()
         try:
             self.log_panel.update_copy_menu_label()
             self.log_panel.refresh_i18n()

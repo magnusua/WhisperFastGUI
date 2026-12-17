@@ -58,7 +58,7 @@ CAPTURE_DEFAULTS: Dict[str, Any] = {
     "google_calendar_email": "",
     "google_calendar_ids": "primary",
     "live_preview_enabled": False,
-    "live_preview_model": "tiny",
+    "live_preview_model": "base",
     "on_stop_hook": "",
 }
 

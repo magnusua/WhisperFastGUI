@@ -321,6 +321,105 @@ def _free_mix(mix) -> None:
         pass
 
 
+def unique_endpoint_ids(ids: List[str]) -> List[str]:
+    found: List[str] = []
+    for eid in ids:
+        text = str(eid or "").strip()
+        if text and text not in found:
+            found.append(text)
+    return found
+
+
+def default_playback_endpoint_ids() -> List[str]:
+    """Windows default playback device and the default device for calls.
+
+    Sound settings expose two choices. The default device is the console role
+    and, when Windows keeps it separate, the multimedia role. The call device
+    is the communications role. The same endpoint is returned once.
+    """
+    if not loopback_available():
+        return []
+    import comtypes
+    from pycaw.api.mmdeviceapi import IMMDeviceEnumerator
+    from pycaw.constants import CLSID_MMDeviceEnumerator, EDataFlow, ERole
+
+    comtypes.CoInitialize()
+    enumerator = comtypes.CoCreateInstance(
+        CLSID_MMDeviceEnumerator,
+        IMMDeviceEnumerator,
+        comtypes.CLSCTX_INPROC_SERVER,
+    )
+    roles = (ERole.eConsole, ERole.eMultimedia, ERole.eCommunications)
+    found: List[str] = []
+    for role in roles:
+        try:
+            device = enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender.value, role.value)
+            found.append(str(device.GetId() or ""))
+        except Exception:
+            continue
+    return unique_endpoint_ids(found)
+
+
+def mix_playback(chunks: List[np.ndarray]) -> np.ndarray:
+    """Keep sound from each endpoint. Silence drops out, and a shared signal is not doubled."""
+    usable = [chunk for chunk in chunks if chunk is not None and getattr(chunk, "size", 0)]
+    if not usable:
+        return np.zeros(0, dtype=np.float32)
+    width = max(len(chunk) for chunk in usable)
+    mixed = np.zeros(width, dtype=np.float32)
+    for chunk in usable:
+        if len(chunk) < width:
+            padded = np.zeros(width, dtype=np.float32)
+            padded[: len(chunk)] = chunk
+            chunk = padded
+        mixed = np.where(np.abs(chunk) > np.abs(mixed), chunk, mixed)
+    return mixed
+
+
+class LoopbackMix:
+    """Loopback of the Windows default playback device and the default call device.
+
+    A silent default loses sample by sample to the device that is actually playing.
+    """
+
+    def __init__(self, samplerate: int = 48000):
+        self.samplerate = int(samplerate)
+        self._items: List[WasapiLoopback] = []
+
+    def open(self) -> None:
+        errors: List[BaseException] = []
+        for eid in default_playback_endpoint_ids():
+            item = WasapiLoopback(endpoint_id=eid, samplerate=self.samplerate)
+            try:
+                item.open()
+            except Exception as exc:
+                errors.append(exc)
+                continue
+            self._items.append(item)
+        if self._items:
+            return
+        item = WasapiLoopback(endpoint_id=None, samplerate=self.samplerate)
+        try:
+            item.open()
+        except Exception:
+            self.close()
+            if errors:
+                raise errors[-1]
+            raise
+        self._items.append(item)
+
+    def read(self) -> np.ndarray:
+        return mix_playback([item.read() for item in self._items])
+
+    def close(self) -> None:
+        for item in self._items:
+            try:
+                item.close()
+            except Exception:
+                pass
+        self._items = []
+
+
 def _frames_to_mono(data, frames: int, channels: int, tag: int, bits: int, block: int) -> np.ndarray:
     address = int(getattr(data, "value", data) or 0)
     if address == 0:

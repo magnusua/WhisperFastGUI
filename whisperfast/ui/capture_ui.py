@@ -329,22 +329,38 @@ def _start_session(app, trigger: str) -> None:
     session.log_file_id = _log_capture_file(app, path or session.path, "capture_started")
     session.set_log(_capture_logger(app, session.log_file_id))
     refresh_capture_buttons(app)
-    if settings.get("live_preview_enabled"):
-        try:
-            from whisperfast.core.live_preview import start_preview
-            from whisperfast.ui.live_preview_ui import show_live_preview
+    try:
+        from whisperfast.core.live_preview import set_preview_language, start_preview
+        from whisperfast.ui.live_preview_ui import show_live_preview
 
-            start_preview(
-                session,
-                model_name=str(settings.get("live_preview_model") or "tiny"),
-                device_mode=str(getattr(app, "device_mode", None) and app.device_mode.get() or "CPU"),
-            )
-            show_live_preview(app)
+        lang_var = getattr(app, "lang_mode", None)
+        try:
+            set_preview_language(lang_var.get() if lang_var is not None else "ru")
+        except Exception:
+            set_preview_language("ru")
+        start_preview(
+            session,
+            model_name=str(settings.get("live_preview_model") or "base"),
+            device_mode=str(getattr(app, "device_mode", None) and app.device_mode.get() or "CPU"),
+        )
+        show_live_preview(app)
+    except Exception:
+        pass
+
+
+def _live_bundle(app):
+    ctl = getattr(app, "_live_preview_ctl", None)
+    if ctl is not None:
+        try:
+            ctl.flush_pending()
+            return ctl.bundle_for_save()
         except Exception:
             pass
+    return getattr(app, "_live_pending_save", None)
 
 
 def _stop_and_enqueue(app, session) -> None:
+    bundle = _live_bundle(app)
     try:
         from whisperfast.core.live_preview import stop_preview
 
@@ -358,7 +374,21 @@ def _stop_and_enqueue(app, session) -> None:
         _capture_logger(app, fid)(t("capture_error", error=session.error))
     settings = settings_from_app(app)
     final = _finalize_and_enqueue(app, path, settings, is_clip=False, log_file_id=fid)
-    run_on_stop_hook(str(settings.get("on_stop_hook") or ""), final or path or "", log_func=_capture_logger(app, fid))
+    audio = final or path or ""
+    if bundle and audio:
+        try:
+            from whisperfast.ui.live_preview_ui import persist_live
+
+            persist_live(app, bundle, audio)
+        except Exception:
+            pass
+    ctl = getattr(app, "_live_preview_ctl", None)
+    if ctl is not None:
+        try:
+            ctl.close_after_stop()
+        except Exception:
+            pass
+    run_on_stop_hook(str(settings.get("on_stop_hook") or ""), audio, log_func=_capture_logger(app, fid))
 
 
 def _finalize_and_enqueue(app, wav_path: str, settings: dict, is_clip: bool, log_file_id: str = "") -> str:

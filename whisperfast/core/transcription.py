@@ -41,7 +41,6 @@ from whisperfast.utils import (
     format_timestamp_srt,
     get_audio_duration_seconds,
     normalize_queue_path,
-    parse_timestamp_to_seconds,
 )
 
 
@@ -283,10 +282,11 @@ def run_queue(app: TranscriptionHost, mode, target_idx, options=None):
                     done += 1
                     continue
 
-                start_sec = parse_timestamp_to_seconds(row.get("start")) or 0.0
+                # The queue no longer edits a partial range. Start always
+                # transcribes the whole file; cuts are a separate export.
                 duration = get_audio_duration_seconds(path) or 1.0
-                end_sec = parse_timestamp_to_seconds(row.get("end")) or duration
-                end_sec = min(end_sec, duration)
+                start_sec = 0.0
+                end_sec = duration
                 segment_duration = end_sec - start_sec if end_sec > start_sec else duration
 
                 audio = None

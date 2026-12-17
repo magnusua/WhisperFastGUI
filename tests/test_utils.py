@@ -109,6 +109,8 @@ class TestMakeQueueItem(unittest.TestCase):
         with patch("whisperfast.utils.get_audio_duration_seconds", return_value=0.0):
             item = make_queue_item("folder/talk.mp4", note="sales call")
         values = queue_tree_values(3, item)
+        self.assertEqual(len(values), 8)
+        self.assertEqual(values[6], item["end"])
         self.assertEqual(values[0], 3)
         self.assertEqual(values[1], "×")
         self.assertEqual(values[2], "talk.mp4")
