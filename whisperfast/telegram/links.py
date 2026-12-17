@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -32,6 +33,8 @@ _AUTH_HINTS = (
     "cookies-from-browser",
     "use --cookies",
     "only available for registered",
+    "not a bot",
+    "sign in to confirm",
 )
 _BROWSER_COOKIE_CANDIDATES = ("chrome", "edge", "firefox")
 
@@ -362,6 +365,11 @@ def is_facebook_url(url: str) -> bool:
     return _url_host(url) in _FACEBOOK_HOSTS
 
 
+def is_youtube_url(url: str) -> bool:
+    host = _url_host(url)
+    return host == "youtu.be" or host.endswith("youtube.com") or host.endswith("youtube-nocookie.com")
+
+
 def is_facebook_stories_url(url: str) -> bool:
     """Ephemeral Facebook Stories (/stories/...) — not supported by yt-dlp."""
     if not is_facebook_url(url):
@@ -370,8 +378,15 @@ def is_facebook_stories_url(url: str) -> bool:
     return "/stories/" in path or path.rstrip("/").endswith("/stories")
 
 
-def _cookies_file() -> str:
-    return os.path.join(BASE_DIR, "downloads", "facebook", "cookies.txt")
+def _cookies_file(url: str = "") -> str:
+    """Netscape cookies for this host. YouTube and Facebook each have their own file."""
+    if is_youtube_url(url):
+        folder = "youtube"
+    elif is_facebook_url(url):
+        folder = "facebook"
+    else:
+        return ""
+    return os.path.join(BASE_DIR, "downloads", folder, "cookies.txt")
 
 
 def _looks_like_auth_failure(output: str) -> bool:
@@ -388,6 +403,8 @@ def _friendly_download_error(url: str, output: str) -> str:
         return t("telegram_link_facebook_stories")
     if is_facebook_url(url) and _looks_like_auth_failure(output):
         return t("telegram_link_facebook_auth")
+    if is_youtube_url(url) and _looks_like_auth_failure(output):
+        return t("telegram_link_youtube_auth")
     if "No module named" in (output or ""):
         return output[-400:]
     return (output or "").strip()[-400:] or "yt-dlp produced no file"
@@ -424,12 +441,31 @@ def _run_yt_dlp(cmd: Sequence[str], dest_dir: str, started: float) -> Tuple[str,
     return "", output
 
 
+def _deno_executable() -> str:
+    """yt-dlp needs Deno to solve YouTube's player challenge. PATH, then tools/deno."""
+    found = shutil.which("deno") or ""
+    if found and os.path.isfile(found):
+        return found
+    bundled = os.path.join(BASE_DIR, "tools", "deno", "deno.exe")
+    if os.path.isfile(bundled):
+        return bundled
+    return ""
+
+
+def _js_runtime_args() -> List[str]:
+    deno = _deno_executable()
+    if not deno:
+        return []
+    return ["--js-runtimes", "deno:" + deno]
+
+
 def _base_yt_dlp_cmd(dest_dir: str, quality: str | None) -> List[str]:
     template = os.path.join(dest_dir, "%(id)s.%(ext)s")
     return [
         sys.executable,
         "-m",
         "yt_dlp",
+        *_js_runtime_args(),
         "--no-playlist",
         "-f",
         download_format(quality if quality is not None else _saved_quality()),
@@ -452,9 +488,9 @@ def download_video(url: str, dest_dir: str, quality: str | None = None, log=None
     os.makedirs(dest_dir, exist_ok=True)
     started = time.time()
     base = _base_yt_dlp_cmd(dest_dir, quality)
-    cookies = _cookies_file()
+    cookies = _cookies_file(url)
     auth_args: List[str] = []
-    if os.path.isfile(cookies):
+    if cookies and os.path.isfile(cookies):
         auth_args = ["--cookies", cookies]
 
     output = ""
@@ -464,12 +500,20 @@ def download_video(url: str, dest_dir: str, quality: str | None = None, log=None
             return path
 
         # A logged-in browser session still helps some videos. Any other
-        # failure, including "Cannot parse data", goes to the site below.
-        if (
-            is_facebook_url(url)
-            and _looks_like_auth_failure(output)
-            and not auth_args
-        ):
+        # Facebook failure, including "Cannot parse data", goes to the site below.
+        # YouTube's "not a bot" check is the same kind of failure: retry with
+        # browser cookies even when a cookies file was already tried.
+        retry_browsers = _looks_like_auth_failure(output) and (
+            is_youtube_url(url) or (is_facebook_url(url) and not auth_args)
+        )
+        if retry_browsers:
+            if log is not None:
+                from whisperfast.i18n import t
+
+                try:
+                    log(t("telegram_link_browser_cookies"))
+                except Exception:
+                    pass
             for browser in _BROWSER_COOKIE_CANDIDATES:
                 path, retry_out = _run_yt_dlp(
                     base + ["--cookies-from-browser", browser] + [url],

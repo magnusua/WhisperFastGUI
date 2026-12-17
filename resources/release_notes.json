@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "version": "2.2.8",
+      "date": "17.12.2026",
+      "notes": {
+        "EN": [
+          "If YouTube asks you to confirm you are not a bot, FTW uses downloads/youtube/cookies.txt or cookies from Chrome, Edge, or Firefox. Deno from PATH or tools/deno decodes the video formats."
+        ],
+        "UK": [
+          "Якщо YouTube просить підтвердити, що ви не бот, FTW бере cookies з downloads/youtube/cookies.txt або з Chrome, Edge і Firefox. Формати відео розшифровує Deno з PATH або з tools/deno."
+        ],
+        "RU": [
+          "Если YouTube просит подтвердить, что вы не бот, FTW берёт cookies из downloads/youtube/cookies.txt или из Chrome, Edge и Firefox. Форматы видео расшифровывает Deno из PATH или из tools/deno."
+        ]
+      }
+    },
+    {
       "version": "2.2.7",
       "date": "17.12.2026",
       "notes": {

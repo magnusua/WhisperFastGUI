@@ -4526,6 +4526,16 @@
     "UK": "Facebook вимагає вхід. Збережіть cookies у downloads/facebook/cookies.txt (експорт під час сесії), або увійдіть у Facebook у Chrome/Edge і спробуйте знову. Публічні Reel/share-посилання працюють без cookies.",
     "RU": "Facebook требует вход. Сохраните cookies в downloads/facebook/cookies.txt (экспорт в залогиненной сессии) или войдите в Facebook в Chrome/Edge и повторите. Публичные Reel/share-ссылки работают без cookies."
   },
+  "telegram_link_youtube_auth": {
+    "EN": "YouTube asked to confirm you are not a bot. Stay signed in to YouTube in Chrome, Edge, or Firefox and send the link again, or save cookies to downloads/youtube/cookies.txt (export while logged in).",
+    "UK": "YouTube просить підтвердити, що ви не бот. Увійдіть у YouTube у Chrome, Edge або Firefox і надішліть посилання ще раз, або збережіть cookies у downloads/youtube/cookies.txt (експорт під час сесії).",
+    "RU": "YouTube просит подтвердить, что вы не бот. Войдите в YouTube в Chrome, Edge или Firefox и пришлите ссылку ещё раз, либо сохраните cookies в downloads/youtube/cookies.txt (экспорт в залогиненной сессии)."
+  },
+  "telegram_link_browser_cookies": {
+    "EN": "Sign-in required. Trying cookies from the browser.",
+    "UK": "Потрібен вхід. Пробую cookies з браузера.",
+    "RU": "Нужен вход. Пробую cookies из браузера."
+  },
   "telegram_link_retry": {
     "EN": "▶ Restart download",
     "UK": "▶ Перезапустити завантаження",

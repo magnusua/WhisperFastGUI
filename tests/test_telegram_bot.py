@@ -1279,6 +1279,57 @@ class TestVideoLinks(unittest.TestCase):
                         download_video("https://youtu.be/abc123", tmp)
         site.assert_not_called()
 
+    def test_youtube_bot_check_retries_browser_cookies(self):
+        from whisperfast.telegram.links import download_video
+
+        calls = []
+
+        def fake_yt_dlp(cmd, dest, _started):
+            calls.append(list(cmd))
+            if "--cookies-from-browser" in cmd and "chrome" in cmd:
+                path = os.path.join(dest, "clip.mp4")
+                with open(path, "wb") as handle:
+                    handle.write(b"v")
+                return path, ""
+            return "", (
+                "ERROR: Sign in to confirm you're not a bot. "
+                "Use --cookies-from-browser or --cookies"
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("whisperfast.telegram.links._run_yt_dlp", fake_yt_dlp):
+                path = download_video("https://youtube.com/shorts/RSHH2sOeuWs", tmp)
+        self.assertTrue(path.endswith("clip.mp4"))
+        self.assertNotIn("--cookies-from-browser", calls[0])
+        self.assertIn("--cookies-from-browser", calls[1])
+        self.assertIn("chrome", calls[1])
+
+    def test_youtube_cookies_file_is_passed_to_yt_dlp(self):
+        from whisperfast.telegram.links import download_video, _friendly_download_error
+
+        calls = []
+
+        def fail_yt_dlp(cmd, _dest, _started):
+            calls.append(list(cmd))
+            return "", "ERROR: video unavailable"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cookies = os.path.join(tmp, "cookies.txt")
+            with open(cookies, "w", encoding="utf-8") as handle:
+                handle.write("# Netscape HTTP Cookie File\n")
+            with patch("whisperfast.telegram.links._cookies_file", return_value=cookies):
+                with patch("whisperfast.telegram.links._run_yt_dlp", fail_yt_dlp):
+                    with self.assertRaises(RuntimeError):
+                        download_video("https://youtu.be/abc123", tmp)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--cookies", calls[0])
+        self.assertIn(cookies, calls[0])
+        bot = _friendly_download_error(
+            "https://youtube.com/shorts/RSHH2sOeuWs",
+            "ERROR: Sign in to confirm you're not a bot. Use --cookies-from-browser",
+        )
+        self.assertIn("downloads/youtube/cookies.txt", bot)
+
     def test_newest_media_file_is_the_downloaded_video(self):
         from whisperfast.telegram.links import newest_media_file
 
