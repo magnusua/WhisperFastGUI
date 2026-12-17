@@ -107,9 +107,14 @@ def make_queue_item(path, **overrides):
     """
     Элемент очереди (dict) с полями path, note, start, end_segment_1, end_segment_2, end, processed.
     path должен быть уже нормализованной строкой. overrides подставляются поверх умолчаний.
+    A saved end timestamp is kept. Probing it again launches ffprobe for every row at startup.
     """
-    duration = get_audio_duration_seconds(path) or 0.0
-    end_ts = format_timestamp(duration) if duration > 0 else DEFAULT_START_TIMESTAMP
+    saved_end = str(overrides.get("end") or "").strip()
+    if saved_end and parse_timestamp_to_seconds(saved_end) is not None:
+        end_ts = saved_end
+    else:
+        duration = get_audio_duration_seconds(path) or 0.0
+        end_ts = format_timestamp(duration) if duration > 0 else DEFAULT_START_TIMESTAMP
     item = {
         "path": path,
         "note": "",
@@ -148,8 +153,13 @@ def parse_timestamp_to_seconds(s):
 def get_audio_duration_seconds(path):
     """
     Возвращает длительность медиафайла в секундах без полной загрузки в память.
-    Использует ffprobe (идет с FFmpeg). При ошибке — fallback через pydub.
+    Только ffprobe и только для аудио/видео. pydub на txt/pdf открывает ещё несколько окон.
     """
+    ext = os.path.splitext(str(path or ""))[1].lower()
+    from whisperfast.config import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
+
+    if ext not in AUDIO_EXTENSIONS and ext not in VIDEO_EXTENSIONS:
+        return 0.0
     try:
         kwargs = {"capture_output": True, "text": True, "timeout": 30, **win_no_window_kwargs()}
         result = subprocess.run(
@@ -163,11 +173,7 @@ def get_audio_duration_seconds(path):
             return float(result.stdout.strip())
     except (FileNotFoundError, subprocess.TimeoutExpired, ValueError, OSError):
         pass
-    try:
-        from pydub import AudioSegment
-        return len(AudioSegment.from_file(path)) / 1000.0
-    except Exception:
-        return 0.0
+    return 0.0
 
 
 def play_finish_sound():

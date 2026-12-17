@@ -22,8 +22,9 @@ _MAX_OK = (3, 13)
 _PREF_ORDER = ((3, 12), (3, 11), (3, 13), (3, 10), (3, 9))
 
 
-def _creationflags():
-    return win_no_window_kwargs().get("creationflags", 0)
+def _hidden_kwargs():
+    """No console window. A bare creationflags value still flashes py.exe and where.exe."""
+    return win_no_window_kwargs()
 
 
 def _norm_key(path: str) -> str:
@@ -70,7 +71,7 @@ def _probe_version(exe: str):
             [exe, "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"],
             stderr=subprocess.DEVNULL,
             timeout=8,
-            creationflags=_creationflags(),
+            **_hidden_kwargs(),
         )
         text = out.decode("utf-8", errors="replace").strip()
         m = re.match(r"^(\d+)\.(\d+)\.(\d+)$", text)
@@ -203,7 +204,7 @@ def discover_pythons():
                 ["py", "-0p"],
                 stderr=subprocess.DEVNULL,
                 timeout=8,
-                creationflags=_creationflags(),
+                **_hidden_kwargs(),
             )
             for line in out.decode("utf-8", errors="replace").splitlines():
                 line = line.strip()
@@ -224,7 +225,7 @@ def discover_pythons():
                     [cmd, "python", "python3"],
                     stderr=subprocess.DEVNULL,
                     timeout=8,
-                    creationflags=_creationflags(),
+                    **_hidden_kwargs(),
                 )
                 for line in out.decode("utf-8", errors="replace").splitlines():
                     p = line.strip().strip('"')
@@ -274,7 +275,7 @@ def _reexec(python_path: str) -> None:
     env["WHISPER_PYTHON_REEXEC"] = "1"
     kwargs = {"cwd": BASE_DIR, "env": env}
     if sys.platform == "win32" and os.path.basename(launch).lower().startswith("pythonw"):
-        kwargs["creationflags"] = _creationflags()
+        kwargs.update(_hidden_kwargs())
     try:
         subprocess.Popen(args, **kwargs)
     except OSError as e:
@@ -404,12 +405,65 @@ def _should_prompt_python_choice(candidates: list, saved_path: str, settings: di
     return not bool(settings.get("python_path_chosen"))
 
 
+def _silent_python_ids() -> list:
+    """Install folders from the registry and the usual Python directory. No console."""
+    found = []
+
+    def add(path: str) -> None:
+        exe = _to_python_exe(path)
+        if exe and os.path.isfile(exe):
+            found.append(_dir_key(exe))
+
+    add(sys.executable)
+    if sys.platform == "win32":
+        import winreg
+
+        for hive, path in (
+            (winreg.HKEY_CURRENT_USER, r"Software\Python\PythonCore"),
+            (winreg.HKEY_LOCAL_MACHINE, r"Software\Python\PythonCore"),
+            (winreg.HKEY_LOCAL_MACHINE, r"Software\WOW6432Node\Python\PythonCore"),
+        ):
+            try:
+                key = winreg.OpenKey(hive, path)
+            except OSError:
+                continue
+            try:
+                index = 0
+                while True:
+                    try:
+                        version = winreg.EnumKey(key, index)
+                    except OSError:
+                        break
+                    index += 1
+                    try:
+                        install_key = winreg.OpenKey(key, version + r"\InstallPath")
+                        try:
+                            folder, _typ = winreg.QueryValueEx(install_key, "")
+                        finally:
+                            winreg.CloseKey(install_key)
+                    except OSError:
+                        continue
+                    add(os.path.join(str(folder), "python.exe"))
+            finally:
+                winreg.CloseKey(key)
+        local = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python")
+        if os.path.isdir(local):
+            try:
+                names = os.listdir(local)
+            except OSError:
+                names = []
+            for name in names:
+                add(os.path.join(local, name, "python.exe"))
+    return sorted(set(found))
+
+
 def ensure_preferred_python() -> None:
     """
     При першому запуску (немає валідного python_path) — знайти інтерпретатори,
     якщо кілька — запитати користувача, зберегти вибір і за потреби перезапуститись.
     Якщо з’явився ще один Python (наприклад після встановлення 3.12) — запитати знову.
     Якщо шлях уже підтверджений і набір інсталяцій не змінився — перезапуск на збережений.
+    Повторний запуск не викликає py.exe і where.exe: список інсталяцій читається з реєстру.
     """
     if os.environ.get("WHISPER_PYTHON_REEXEC") == "1":
         # Уже перезапущені обраним Python — не зациклюватись
@@ -418,6 +472,13 @@ def ensure_preferred_python() -> None:
 
     settings = load_app_settings()
     saved = (settings.get("python_path") or "").strip()
+    if saved and os.path.isfile(saved):
+        if not _same_install(saved, sys.executable):
+            _reexec(saved)
+            return
+        previous = settings.get("python_discovered") or []
+        if isinstance(previous, list) and sorted(str(item) for item in previous) == _silent_python_ids():
+            return
     candidates = discover_pythons()
     discovered = _discovered_ids(candidates)
 

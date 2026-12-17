@@ -187,41 +187,68 @@ def _task_to_keep(tasks: list[dict]) -> dict:
     return sorted(tasks, key=lambda task: _task_identity(task))[0]
 
 
+_TASK_NS = "http://schemas.microsoft.com/windows/2004/02/mit/task"
+
+
+def _tasks_folder() -> str:
+    root = os.environ.get("SystemRoot") or r"C:\Windows"
+    return os.path.join(root, "System32", "Tasks")
+
+
+def _read_task_text(path: str) -> str:
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return ""
+    if raw.startswith(b"\xff\xfe") or raw.startswith(b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    return raw.decode("utf-8", errors="replace")
+
+
+def tasks_from_folder(folder: str) -> list[dict]:
+    """Read Task Scheduler XML files. No PowerShell, so no console window."""
+    import xml.etree.ElementTree as ET
+
+    found: list[dict] = []
+    if not folder or not os.path.isdir(folder):
+        return found
+    for dirpath, _dirnames, filenames in os.walk(folder):
+        for name in filenames:
+            path = os.path.join(dirpath, name)
+            text = _read_task_text(path)
+            if "<Task" not in text and "<task" not in text.lower():
+                continue
+            try:
+                root = ET.fromstring(text)
+            except ET.ParseError:
+                continue
+            rel = os.path.relpath(path, folder)
+            parent = os.path.dirname(rel)
+            task_path = "\\" if parent in ("", ".") else "\\" + parent.replace("/", "\\") + "\\"
+            execs = list(root.iter("{%s}Exec" % _TASK_NS)) or list(root.iter("Exec"))
+            for node in execs:
+                command = ""
+                arguments = ""
+                for child in list(node):
+                    tag = child.tag.split("}", 1)[-1]
+                    if tag == "Command":
+                        command = (child.text or "").strip()
+                    elif tag == "Arguments":
+                        arguments = (child.text or "").strip()
+                found.append({
+                    "name": os.path.basename(rel),
+                    "path": task_path,
+                    "execute": command,
+                    "arguments": arguments,
+                })
+    return found
+
+
 def _query_scheduled_tasks() -> list[dict]:
     if sys.platform != "win32":
         return []
-    script = (
-        "Get-ScheduledTask | ForEach-Object { $t=$_; foreach ($a in @($t.Actions)) { "
-        "[PSCustomObject]@{ Name=$t.TaskName; Path=$t.TaskPath; "
-        "Execute=[string]$a.Execute; Arguments=[string]$a.Arguments } } } | "
-        "ConvertTo-Json -Compress"
-    )
-    try:
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-Command", script],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-            **win_no_window_kwargs(),
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    raw = (proc.stdout or "").strip()
-    if proc.returncode != 0 or not raw:
-        return []
-    import json
-
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        return []
-    if isinstance(data, dict):
-        data = [data]
-    if not isinstance(data, list):
-        return []
-    return [item for item in data if isinstance(item, dict)]
+    return tasks_from_folder(_tasks_folder())
 
 
 def _unregister_scheduled_task(task: dict) -> bool:

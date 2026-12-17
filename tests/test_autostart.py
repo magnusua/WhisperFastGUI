@@ -90,6 +90,30 @@ class TestAutostart(unittest.TestCase):
         self.assertEqual(deleted, ["FTW", "Old"])
         winreg.CloseKey.assert_called_once()
 
+    def test_tasks_are_read_from_xml_without_powershell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            nested = os.path.join(tmp, "Folder")
+            os.makedirs(nested)
+            xml = """<?xml version="1.0" encoding="UTF-16"?>
+<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <Actions>
+    <Exec>
+      <Command>wscript.exe</Command>
+      <Arguments>C:\\Apps\\FTW\\start_delayed.vbs</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"""
+            with open(os.path.join(nested, "FTW"), "w", encoding="utf-16") as handle:
+                handle.write(xml)
+            tasks = autostart.tasks_from_folder(tmp)
+        self.assertEqual(tasks, [{
+            "name": "FTW",
+            "path": "\\Folder\\",
+            "execute": "wscript.exe",
+            "arguments": "C:\\Apps\\FTW\\start_delayed.vbs",
+        }])
+
     def test_dedupe_scheduled_tasks_leaves_one(self):
         root = r"D:\Apps\FTW"
         tasks = [

@@ -82,6 +82,19 @@ class TestMakeQueueItem(unittest.TestCase):
         self.assertEqual(item["note"], "")
         self.assertFalse(item["processed"])
 
+    def test_saved_end_does_not_probe_the_file(self):
+        with patch("whisperfast.utils.get_audio_duration_seconds") as probe:
+            item = make_queue_item("notes.txt", end="00:01:30,000")
+        probe.assert_not_called()
+        self.assertEqual(item["end"], "00:01:30,000")
+
+    def test_text_file_duration_does_not_launch_ffprobe(self):
+        from whisperfast.utils import get_audio_duration_seconds
+
+        with patch("whisperfast.utils.subprocess.run") as run:
+            self.assertEqual(get_audio_duration_seconds("notes.md"), 0.0)
+        run.assert_not_called()
+
     def test_duration_sets_end_timestamp(self):
         with patch("whisperfast.utils.get_audio_duration_seconds", return_value=90.0):
             item = make_queue_item("clip.mp3")

@@ -53,6 +53,8 @@ if sys.platform == "win32":
             _shim.Popen = _pydub_popen_no_window
             _pydub_audio_segment.subprocess = _shim
             _pydub_audio_segment._wf_no_window_patch = True
+            import pydub.utils as _pydub_utils
+            _pydub_utils.subprocess = _shim
     except Exception:
         pass
 
@@ -385,9 +387,11 @@ class WhisperGUI:
         set_preview_language(self.lang_mode.get())
         self.has_nvidia = bool(saved.get("has_nvidia", False))
         self.gpu_model = (saved.get("gpu_model") or "").strip()
-        has_nvidia, gpu_name = refresh_gpu_settings()
-        self.has_nvidia = has_nvidia
-        self.gpu_model = (gpu_name or "").strip()
+        # A known card is enough. nvidia-smi and PowerShell each flash a console.
+        if not self.has_nvidia and not self.gpu_model:
+            has_nvidia, gpu_name = refresh_gpu_settings()
+            self.has_nvidia = has_nvidia
+            self.gpu_model = (gpu_name or "").strip()
 
         # Загружаем сохраненный язык или используем EN по умолчанию
         self.ui_language = tk.StringVar(value=saved_language)  # Язык интерфейса

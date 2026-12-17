@@ -205,6 +205,94 @@ def _sdk_retry_plan(
     return ("network", CURSOR_SDK_NETWORK_RETRY_DELAY_S)
 
 
+def _process_command_line(pid: int) -> str:
+    """Command line of a process. Windows API, no PowerShell window."""
+    import ctypes
+    from ctypes import wintypes
+
+    if pid <= 0:
+        return ""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ntdll = ctypes.WinDLL("ntdll")
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    ntdll.NtQueryInformationProcess.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_ulong,
+        ctypes.c_void_p,
+        ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong),
+    ]
+    ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+    handle = kernel32.OpenProcess(0x1000, False, int(pid))
+    if not handle:
+        return ""
+    try:
+        needed = ctypes.c_ulong(0)
+        ntdll.NtQueryInformationProcess(handle, 60, None, 0, ctypes.byref(needed))
+        size = max(int(needed.value), 512)
+        buf = ctypes.create_string_buffer(size)
+        status = ntdll.NtQueryInformationProcess(handle, 60, buf, size, ctypes.byref(needed))
+        if status != 0:
+            return ""
+        length = int.from_bytes(buf.raw[0:2], "little")
+        ptr = int.from_bytes(buf.raw[8:16], "little")
+        if not ptr or length <= 0:
+            return ""
+        return ctypes.wstring_at(ptr, length // 2)
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _node_processes() -> List[tuple]:
+    """(pid, command line) for node.exe. No console."""
+    import ctypes
+    from ctypes import wintypes
+
+    TH32CS_SNAPPROCESS = 0x00000002
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    invalid = ctypes.c_void_p(-1).value
+    if not snap or snap == invalid:
+        return []
+    found: List[tuple] = []
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            if (entry.szExeFile or "").lower() == "node.exe":
+                pid = int(entry.th32ProcessID)
+                found.append((pid, _process_command_line(pid)))
+            ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snap)
+    return found
+
+
 def _kill_orphan_sdk_bridges(workspace: Optional[str] = None) -> int:
     """Примусово завершує zombie cursor-sdk-bridge (node). Повертає кількість PID."""
     killed = 0
@@ -213,34 +301,8 @@ def _kill_orphan_sdk_bridges(workspace: Optional[str] = None) -> int:
     pids: List[int] = []
     try:
         if sys.platform == "win32":
-            ps = (
-                "Get-CimInstance Win32_Process -Filter \"Name = 'node.exe'\" | "
-                "Where-Object { $_.CommandLine -and $_.CommandLine -like '*"
-                + needle
-                + "*' } | "
-                "ForEach-Object { $_.ProcessId.ToString() + \"`t\" + $_.CommandLine }"
-            )
-            proc = subprocess.run(
-                [
-                    "powershell",
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-Command",
-                    ps,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                **win_no_window_kwargs(),
-            )
-            for line in (proc.stdout or "").splitlines():
-                line = line.strip()
-                if not line or "\t" not in line:
-                    continue
-                pid_s, cmdline = line.split("\t", 1)
-                try:
-                    pid = int(pid_s)
-                except ValueError:
+            for pid, cmdline in _node_processes():
+                if needle not in (cmdline or ""):
                     continue
                 if ws and os.path.normcase(ws) not in os.path.normcase(cmdline):
                     # Якщо workspace заданий — чіпаємо лише bridge цього каталогу.
@@ -268,12 +330,10 @@ def _kill_orphan_sdk_bridges(workspace: Optional[str] = None) -> int:
             continue
         try:
             if sys.platform == "win32":
-                subprocess.run(
-                    ["taskkill", "/PID", str(pid), "/F"],
-                    capture_output=True,
-                    timeout=10,
-                    **win_no_window_kwargs(),
-                )
+                from whisperfast.single_instance import terminate_pid
+
+                if not terminate_pid(pid):
+                    continue
             else:
                 os.kill(pid, 9)
             killed += 1

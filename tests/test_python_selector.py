@@ -1,10 +1,13 @@
 """When several Pythons exist, ask unless the user already confirmed the same set."""
 import os
+import sys
 import unittest
+from unittest.mock import patch
 
 from whisperfast.setup.python_selector import (
     _discovered_ids,
     _should_prompt_python_choice,
+    ensure_preferred_python,
 )
 
 
@@ -47,6 +50,20 @@ class TestShouldPromptPythonChoice(unittest.TestCase):
             "python_path_chosen": True,
             "python_discovered": _discovered_ids(old),
         }))
+
+
+class TestStartupSkipsConsoleSearch(unittest.TestCase):
+    def test_saved_python_with_same_installs_does_not_search(self):
+        settings = {
+            "python_path": sys.executable,
+            "python_discovered": ["same-dir"],
+        }
+        with patch("whisperfast.setup.python_selector.load_app_settings", return_value=settings):
+            with patch("whisperfast.setup.python_selector._same_install", return_value=True):
+                with patch("whisperfast.setup.python_selector._silent_python_ids", return_value=["same-dir"]):
+                    with patch("whisperfast.setup.python_selector.discover_pythons") as discover:
+                        ensure_preferred_python()
+        discover.assert_not_called()
 
 
 if __name__ == "__main__":
