@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "version": "2.2.10",
+      "date": "17.12.2026",
+      "notes": {
+        "EN": [
+          "YouTube downloads use the web client and Deno, so browser cookies are accepted. downloads/youtube/cookies.txt is no longer overwritten. A failed download is not replaced by another file already in the folder."
+        ],
+        "UK": [
+          "Скачування YouTube іде через веб-клієнт і Deno, тож браузерні cookies приймаються. Файл downloads/youtube/cookies.txt більше не перезаписується. Якщо ролик не скачався, чужий файл з тієї самої теки не вважається результатом."
+        ],
+        "RU": [
+          "Скачивание YouTube идёт через веб-клиент и Deno, поэтому браузерные cookies принимаются. Файл downloads/youtube/cookies.txt больше не перезаписывается. Если ролик не скачался, чужой файл из той же папки не считается результатом."
+        ]
+      }
+    },
+    {
       "version": "2.2.9",
       "date": "17.12.2026",
       "notes": {

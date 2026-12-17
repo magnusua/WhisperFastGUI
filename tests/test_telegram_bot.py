@@ -1318,12 +1318,19 @@ class TestVideoLinks(unittest.TestCase):
             with open(cookies, "w", encoding="utf-8") as handle:
                 handle.write("# Netscape HTTP Cookie File\n")
             with patch("whisperfast.telegram.links._cookies_file", return_value=cookies):
-                with patch("whisperfast.telegram.links._run_yt_dlp", fail_yt_dlp):
-                    with self.assertRaises(RuntimeError):
-                        download_video("https://youtu.be/abc123", tmp)
+                with patch("whisperfast.telegram.links._deno_executable", return_value=r"C:\deno\deno.exe"):
+                    with patch("whisperfast.telegram.links._run_yt_dlp", fail_yt_dlp):
+                        with self.assertRaises(RuntimeError):
+                            download_video("https://youtu.be/abc123", tmp)
+            with open(cookies, encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "# Netscape HTTP Cookie File\n")
         self.assertEqual(len(calls), 1)
         self.assertIn("--cookies", calls[0])
-        self.assertIn(cookies, calls[0])
+        passed = calls[0][calls[0].index("--cookies") + 1]
+        self.assertNotEqual(os.path.normcase(passed), os.path.normcase(cookies))
+        self.assertFalse(os.path.exists(passed))
+        self.assertIn("youtube:player_client=web", calls[0])
+        self.assertTrue(any(str(arg).startswith("deno:") for arg in calls[0]))
         bot = _friendly_download_error(
             "https://youtube.com/shorts/RSHH2sOeuWs",
             "ERROR: Sign in to confirm you're not a bot. Use --cookies-from-browser",
@@ -1341,6 +1348,22 @@ class TestVideoLinks(unittest.TestCase):
             with open(video, "wb") as handle:
                 handle.write(b"v")
             self.assertEqual(os.path.normcase(newest_media_file(tmp)), os.path.normcase(video))
+
+    def test_failed_download_does_not_claim_an_older_video(self):
+        from whisperfast.telegram.links import _run_yt_dlp
+
+        class Proc:
+            def communicate(self, timeout=None):
+                return "", "ERROR: Video unavailable"
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old = os.path.join(tmp, "old.mp4")
+            with open(old, "wb") as handle:
+                handle.write(b"old")
+            with patch("whisperfast.telegram.links.subprocess.Popen", return_value=Proc()):
+                path, output = _run_yt_dlp(["yt-dlp", "https://youtu.be/vso"], tmp, time.time())
+        self.assertEqual(path, "")
+        self.assertIn("unavailable", output)
 
     def test_social_video_stays_out_of_the_queue_unless_enabled(self):
         from whisperfast.telegram.links import (

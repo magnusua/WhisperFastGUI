@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import List, Sequence, Tuple
 from urllib.parse import parse_qsl, urlsplit
@@ -268,14 +269,12 @@ def link_will_download(url: str, search_roots: Sequence[str] = ()) -> bool:
     return True
 
 
-def newest_media_file(dest_dir: str, not_before: float = 0) -> str:
-    """Newest audio/video written into dest_dir. Empty string when there is none."""
-    best = ""
-    best_mtime = not_before
+def _media_mtimes(dest_dir: str) -> dict:
+    found = {}
     try:
         names = os.listdir(dest_dir)
     except OSError:
-        return ""
+        return found
     for name in names:
         if name.endswith(".part") or not name.lower().endswith(_MEDIA_EXTS):
             continue
@@ -283,8 +282,30 @@ def newest_media_file(dest_dir: str, not_before: float = 0) -> str:
         if not os.path.isfile(path):
             continue
         try:
-            mtime = os.path.getmtime(path)
+            found[path] = os.path.getmtime(path)
         except OSError:
+            continue
+    return found
+
+
+def newest_media_file(dest_dir: str, not_before: float = 0) -> str:
+    """Newest audio/video written into dest_dir. Empty string when there is none."""
+    best = ""
+    best_mtime = not_before
+    for path, mtime in _media_mtimes(dest_dir).items():
+        if mtime >= best_mtime:
+            best_mtime = mtime
+            best = path
+    return best
+
+
+def _new_media_file(dest_dir: str, before: dict) -> str:
+    """A media file this run created or replaced. An older file in the folder does not count."""
+    best = ""
+    best_mtime = 0.0
+    for path, mtime in _media_mtimes(dest_dir).items():
+        previous = before.get(path)
+        if previous is not None and mtime <= previous:
             continue
         if mtime >= best_mtime:
             best_mtime = mtime
@@ -412,6 +433,7 @@ def _friendly_download_error(url: str, output: str) -> str:
 
 def _run_yt_dlp(cmd: Sequence[str], dest_dir: str, started: float) -> Tuple[str, str]:
     """Run yt-dlp once. Returns (media_path_or_empty, combined_output)."""
+    before = _media_mtimes(dest_dir)
     try:
         proc = subprocess.Popen(
             list(cmd),
@@ -429,13 +451,14 @@ def _run_yt_dlp(cmd: Sequence[str], dest_dir: str, started: float) -> Tuple[str,
         raise RuntimeError(str(exc)) from exc
     result_stdout, result_stderr = stdout or "", stderr or ""
     output = (result_stderr + "\n" + result_stdout).strip()
-    path = newest_media_file(dest_dir, not_before=started - 1)
+    path = ""
+    for line in reversed(result_stdout.splitlines()):
+        line = line.strip().strip('"')
+        if line and os.path.isfile(line) and line.lower().endswith(_MEDIA_EXTS):
+            path = line
+            break
     if not path:
-        for line in reversed(result_stdout.splitlines()):
-            line = line.strip().strip('"')
-            if line and os.path.isfile(line) and line.lower().endswith(_MEDIA_EXTS):
-                path = line
-                break
+        path = _new_media_file(dest_dir, before)
     if path and os.path.isfile(path):
         return path, output
     return "", output
@@ -457,6 +480,24 @@ def _js_runtime_args() -> List[str]:
     if not deno:
         return []
     return ["--js-runtimes", "deno:" + deno]
+
+
+def _youtube_player_args(url: str) -> List[str]:
+    """YouTube's web client is the one that accepts browser cookies. Deno solves its player challenge.
+
+    Without this, yt-dlp asks the TV clients, and a cookies file is ignored.
+    """
+    if not is_youtube_url(url) or not _deno_executable():
+        return []
+    return ["--extractor-args", "youtube:player_client=web"]
+
+
+def _cookie_file_copy(path: str) -> Tuple[str, str]:
+    """Copy the cookie file. yt-dlp writes the jar back into --cookies and would drop the login."""
+    folder = tempfile.mkdtemp(prefix="ftw-yt-cookies-")
+    dest = os.path.join(folder, "cookies.txt")
+    shutil.copyfile(path, dest)
+    return folder, dest
 
 
 def _base_yt_dlp_cmd(dest_dir: str, quality: str | None) -> List[str]:
@@ -488,14 +529,17 @@ def download_video(url: str, dest_dir: str, quality: str | None = None, log=None
     os.makedirs(dest_dir, exist_ok=True)
     started = time.time()
     base = _base_yt_dlp_cmd(dest_dir, quality)
+    client_args = _youtube_player_args(url)
     cookies = _cookies_file(url)
     auth_args: List[str] = []
+    cookie_dir = ""
     if cookies and os.path.isfile(cookies):
-        auth_args = ["--cookies", cookies]
+        cookie_dir, cookie_copy = _cookie_file_copy(cookies)
+        auth_args = ["--cookies", cookie_copy]
 
     output = ""
     try:
-        path, output = _run_yt_dlp(base + auth_args + [url], dest_dir, started)
+        path, output = _run_yt_dlp(base + client_args + auth_args + [url], dest_dir, started)
         if path:
             return path
 
@@ -516,7 +560,7 @@ def download_video(url: str, dest_dir: str, quality: str | None = None, log=None
                     pass
             for browser in _BROWSER_COOKIE_CANDIDATES:
                 path, retry_out = _run_yt_dlp(
-                    base + ["--cookies-from-browser", browser] + [url],
+                    base + client_args + ["--cookies-from-browser", browser] + [url],
                     dest_dir,
                     started,
                 )
@@ -525,6 +569,9 @@ def download_video(url: str, dest_dir: str, quality: str | None = None, log=None
                 output = retry_out or output
     except RuntimeError as exc:
         output = str(exc)
+    finally:
+        if cookie_dir:
+            shutil.rmtree(cookie_dir, ignore_errors=True)
 
     if is_facebook_url(url):
         from whisperfast.i18n import t
