@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.2.11",
+      "date": "29.12.2026",
+      "notes": {
+        "EN": [
+          "Click the microphone to record. Shift+click opens recording settings. The live transcript stays off until you turn it on there.",
+          "On the toolbar, a click runs the action and Shift+click opens settings: watch folders, MP3, AI, Telegram, Word, and autostart."
+        ],
+        "UK": [
+          "Клік по мікрофону починає запис. Shift+клік відкриває налаштування запису. Живий транскрипт вимкнений, доки його там не увімкнути.",
+          "На панелі клік запускає дію, а Shift+клік відкриває налаштування: слідкування, MP3, ШІ, Telegram, Word і автозапуск."
+        ],
+        "RU": [
+          "Клик по микрофону начинает запись. Shift+клик открывает настройки записи. Живой транскрипт выключен, пока его там не включить.",
+          "На панели клик запускает действие, а Shift+клик открывает настройки: слежение, MP3, ИИ, Telegram, Word и автозапуск."
+        ]
+      }
+    },
+    {
       "version": "2.2.10",
       "date": "17.12.2026",
       "notes": {

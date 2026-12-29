@@ -333,17 +333,18 @@ def _start_session(app, trigger: str) -> None:
         from whisperfast.core.live_preview import set_preview_language, start_preview
         from whisperfast.ui.live_preview_ui import show_live_preview
 
-        lang_var = getattr(app, "lang_mode", None)
-        try:
-            set_preview_language(lang_var.get() if lang_var is not None else "ru")
-        except Exception:
-            set_preview_language("ru")
-        start_preview(
-            session,
-            model_name=str(settings.get("live_preview_model") or "base"),
-            device_mode=str(getattr(app, "device_mode", None) and app.device_mode.get() or "CPU"),
-        )
-        show_live_preview(app)
+        if settings.get("live_preview_enabled"):
+            lang_var = getattr(app, "lang_mode", None)
+            try:
+                set_preview_language(lang_var.get() if lang_var is not None else "ru")
+            except Exception:
+                set_preview_language("ru")
+            start_preview(
+                session,
+                model_name=str(settings.get("live_preview_model") or "base"),
+                device_mode=str(getattr(app, "device_mode", None) and app.device_mode.get() or "CPU"),
+            )
+            show_live_preview(app)
     except Exception:
         pass
 

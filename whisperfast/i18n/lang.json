@@ -430,14 +430,14 @@
     "RU": "MD → Word"
   },
   "export_md_docx_about": {
-    "EN": "Export Markdown to Word (.docx) via Pandoc. Without AI — after MD is ready; with AI — after each prompt result. Optional styles: resources/templates/reference.docx. Shift+click the toolbar icon to turn this on or off.",
-    "UK": "Експорт Markdown у Word (.docx) через Pandoc. Без AI — після MD; з AI — після кожного результату промпта. Стилі (опційно): resources/templates/reference.docx. Shift+клік по іконці на панелі вмикає або вимикає експорт.",
-    "RU": "Экспорт Markdown в Word (.docx) через Pandoc. Без AI — после MD; с AI — после каждого результата промпта. Стили (опционально): resources/templates/reference.docx. Shift+клик по иконке на панели включает или выключает экспорт."
+    "EN": "Export Markdown to Word (.docx) via Pandoc. Without AI — after MD is ready; with AI — after each prompt result. Optional styles: resources/templates/reference.docx. Click the toolbar icon to turn this on or off. Shift+click shows the export details.",
+    "UK": "Експорт Markdown у Word (.docx) через Pandoc. Без AI — після MD; з AI — після кожного результату промпта. Стилі (опційно): resources/templates/reference.docx. Клік по іконці на панелі вмикає або вимикає експорт. Shift+клік показує довідку.",
+    "RU": "Экспорт Markdown в Word (.docx) через Pandoc. Без AI — после MD; с AI — после каждого результата промпта. Стили (опционально): resources/templates/reference.docx. Клик по иконке на панели включает или выключает экспорт. Shift+клик показывает справку."
   },
   "tooltip_export_md_to_docx": {
-    "EN": "Click: Word export details. Shift+click: turn Markdown → Word on or off. Green icon means export is on.",
-    "UK": "Клік: довідка про експорт у Word. Shift+клік: увімкнути або вимкнути Markdown → Word. Зелена іконка — експорт увімкнено.",
-    "RU": "Клик: справка об экспорте в Word. Shift+клик: включить или выключить Markdown → Word. Зелёная иконка — экспорт включён."
+    "EN": "Click: turn Markdown → Word on or off. Shift+click: Word export details. Green icon means export is on.",
+    "UK": "Клік: увімкнути або вимкнути Markdown → Word. Shift+клік: довідка про експорт у Word. Зелена іконка — експорт увімкнено.",
+    "RU": "Клик: включить или выключить Markdown → Word. Shift+клик: справка об экспорте в Word. Зелёная иконка — экспорт включён."
   },
   "pandoc_found": {
     "EN": "✅ Pandoc: {version}",
@@ -735,9 +735,9 @@
     "RU": "После обработки открыть «Промты» и выполнить через Cursor / Gemini / Copilot (API или браузерный fallback)."
   },
   "tooltip_edit_redactor": {
-    "EN": "Click: open prompts. Shift+click: turn sending text to AI on or off. Green icon means sending is on.",
-    "UK": "Клік: відкрити промпти. Shift+клік: увімкнути або вимкнути надсилання тексту в AI. Зелена іконка — надсилання увімкнено.",
-    "RU": "Клик: открыть промты. Shift+клик: включить или выключить отправку текста в AI. Зелёная иконка — отправка включена."
+    "EN": "Click: turn sending text to AI on or off. Shift+click: open prompts. Green icon means sending is on.",
+    "UK": "Клік: увімкнути або вимкнути надсилання тексту в AI. Shift+клік: відкрити промпти. Зелена іконка — надсилання увімкнено.",
+    "RU": "Клик: включить или выключить отправку текста в AI. Shift+клик: открыть промты. Зелёная иконка — отправка включена."
   },
   "tooltip_cursor_api_key": {
     "EN": "Open AI API keys (Cursor, Gemini, Azure OpenAI / Copilot). Empty credentials → browser/Chat fallback.",
@@ -750,9 +750,9 @@
     "RU": "Открыть ключи AI (Cursor, Gemini, Azure OpenAI / Copilot). Пустые учётные данные → браузерный/Chat fallback."
   },
   "tooltip_telegram": {
-    "EN": "Click: Telegram settings. Shift+click: start or stop the listener. Green icon means the listener is on.",
-    "UK": "Клік: налаштування Telegram. Shift+клік: запустити або зупинити слухача. Зелена іконка — слухач увімкнено.",
-    "RU": "Клик: настройки Telegram. Shift+клик: запустить или остановить слушателя. Зелёная иконка — слушатель включён."
+    "EN": "Click: start or stop the listener. Shift+click: Telegram settings. Green icon means the listener is on.",
+    "UK": "Клік: запустити або зупинити слухача. Shift+клік: налаштування Telegram. Зелена іконка — слухач увімкнено.",
+    "RU": "Клик: запустить или остановить слушателя. Shift+клик: настройки Telegram. Зелёная иконка — слушатель включён."
   },
   "tooltip_telegram_listener": {
     "EN": "Start or stop the Telegram listener.",
@@ -2780,9 +2780,9 @@
     "RU": "Включить/выключить сохранение извлечённого аудио в MP3. Клавиша: Пробел (когда фокус не в поле ввода)."
   },
   "tooltip_mp3_settings": {
-    "EN": "Click: where to save MP3. Shift+click or Space: turn MP3 saving on or off. Green icon means saving is on.",
-    "UK": "Клік: куди зберігати MP3. Shift+клік або Пробіл: увімкнути або вимкнути збереження MP3. Зелена іконка — збереження увімкнено.",
-    "RU": "Клик: куда сохранять MP3. Shift+клик или Пробел: включить или выключить сохранение MP3. Зелёная иконка — сохранение включено."
+    "EN": "Click or Space: turn MP3 saving on or off. Shift+click: where to save MP3. Green icon means saving is on.",
+    "UK": "Клік або Пробіл: увімкнути або вимкнути збереження MP3. Shift+клік: куди зберігати MP3. Зелена іконка — збереження увімкнено.",
+    "RU": "Клик или Пробел: включить или выключить сохранение MP3. Shift+клик: куда сохранять MP3. Зелёная иконка — сохранение включено."
   },
   "tooltip_output_folder": {
     "EN": "Open save settings for all program output files (TXT, SRT, Cursor, etc.).",
@@ -2950,9 +2950,9 @@
     "RU": "Автозапуск"
   },
   "tooltip_autostart": {
-    "EN": "Click: autostart settings (Windows startup, daily restart at 02:00, do not turn off the computer). Shift+click: turn Windows startup on or off. A green icon means startup is on.",
-    "UK": "Клік: налаштування автозапуску (Windows, щоденний перезапуск о 02:00, не вимикати комп’ютер). Shift+клік: увімкнути або вимкнути автозавантаження Windows. Зелена іконка — увімкнено.",
-    "RU": "Клик: настройки автозапуска (Windows, ежедневный перезапуск в 02:00, не выключать компьютер). Shift+клик: включить или выключить автозагрузку Windows. Зелёная иконка — включено."
+    "EN": "Click: turn Windows startup on or off. Shift+click: autostart settings (Windows startup, daily restart at 02:00, do not turn off the computer). A green icon means startup is on.",
+    "UK": "Клік: увімкнути або вимкнути автозавантаження Windows. Shift+клік: налаштування автозапуску (Windows, щоденний перезапуск о 02:00, не вимикати комп’ютер). Зелена іконка — увімкнено.",
+    "RU": "Клик: включить или выключить автозагрузку Windows. Shift+клик: настройки автозапуска (Windows, ежедневный перезапуск в 02:00, не выключать компьютер). Зелёная иконка — включено."
   },
   "autostart_settings_title": {
     "EN": "Autostart",
@@ -3120,9 +3120,9 @@
     "RU": "Включить/выключить слежение за каталогами на новые файлы."
   },
   "tooltip_watch_dirs": {
-    "EN": "Click to edit watched folders. Shift+click turns watching on or off. A green open eye is on; a black closed eye is off.",
-    "UK": "Клік відкриває каталоги слідкування. Shift+клік вмикає або вимикає. Зелене відкрите око — увімкнено, чорне закрите — вимкнено.",
-    "RU": "Клик открывает каталоги слежения. Shift+щелчок включает или выключает. Зелёный открытый глаз — включено, чёрный закрытый — выключено."
+    "EN": "Click turns watching on or off. Shift+click opens watched folders. A green open eye is on; a black closed eye is off.",
+    "UK": "Клік вмикає або вимикає слідкування. Shift+клік відкриває каталоги. Зелене відкрите око — увімкнено, чорне закрите — вимкнено.",
+    "RU": "Клик включает или выключает слежение. Shift+щелчок открывает каталоги. Зелёный открытый глаз — включено, чёрный закрытый — выключено."
   },
   "watch_downloads_default": {
     "EN": "No folders are set for watching. Watching will use your Downloads folder:\n{path}",
@@ -3485,9 +3485,9 @@
     "RU": "Поиск прошлых расшифровок, клик по строке субтитров чтобы услышать, удаление задания со всеми файлами."
   },
   "tooltip_capture": {
-    "EN": "Record microphone + system audio (Ctrl+Shift+R). The file is added to the queue.",
-    "UK": "Запис мікрофона + системного звуку (Ctrl+Shift+R). Файл додається в чергу.",
-    "RU": "Запись микрофона + системного звука (Ctrl+Shift+R). Файл добавляется в очередь."
+    "EN": "Click: record microphone + system audio (Ctrl+Shift+R). Shift+click: recording settings, including the live transcript.",
+    "UK": "Клік: запис мікрофона + системного звуку (Ctrl+Shift+R). Shift+клік: налаштування запису, зокрема живий транскрипт.",
+    "RU": "Клик: запись микрофона + системного звука (Ctrl+Shift+R). Shift+клик: настройки записи, в том числе живой транскрипт."
   },
   "capture_title": {
     "EN": "Meeting capture",
@@ -4142,9 +4142,9 @@
     "RU": "Макс. длительность сессии (с, 0 = без лимита)"
   },
   "live_preview_enabled": {
-    "EN": "Live transcript preview (tiny/base, not saved)",
-    "UK": "Живий прев’ю транскрипту (tiny/base, не зберігається)",
-    "RU": "Живое превью транскрипта (tiny/base, не сохраняется)"
+    "EN": "Live transcript while recording",
+    "UK": "Живий транскрипт під час запису",
+    "RU": "Живой транскрипт во время записи"
   },
   "live_preview_model": {
     "EN": "Live transcript model",

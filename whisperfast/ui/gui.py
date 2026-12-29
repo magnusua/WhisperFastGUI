@@ -1015,6 +1015,7 @@ class WhisperGUI:
         self.capture_settings_btn = ttk.Button(header_f, command=self._open_capture_settings)
         self.capture_settings_btn.pack(side="left", padx=(0, 4))
         self.capture_btn = ttk.Button(header_f, command=self._toggle_capture)
+        self.capture_btn.bind("<Button-1>", self._on_capture_click)
         self.capture_btn.pack(side="left", padx=2)
         self.capture_pause_btn = ttk.Button(
             header_f,
@@ -2756,64 +2757,74 @@ class WhisperGUI:
         self._persist_settings()
         return valid_watch_dirs(self.watch_dir.get())
 
+    def _shift_held(self, event) -> bool:
+        return event is not None and bool(getattr(event, "state", 0) & 0x0001)
+
+    def _on_capture_click(self, event):
+        """Клік — запис. Shift+клік — налаштування запису."""
+        if self._shift_held(event):
+            self._open_capture_settings()
+            return "break"
+        return None
+
     def _on_watch_click(self, event):
-        """Клік — каталоги. Shift+клік — увімкнути або вимкнути."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
+        """Клік — увімкнути або вимкнути. Shift+клік — каталоги."""
+        if self._shift_held(event):
+            self._open_watch_dirs_dialog()
+        else:
             try:
                 self.watch_enabled.set(not bool(self.watch_enabled.get()))
             except tk.TclError:
                 return "break"
             self._on_watch_toggled()
-        else:
-            self._open_watch_dirs_dialog()
         return "break"
 
     def _on_mp3_click(self, event):
-        """Клік — місце MP3. Shift+клік — збереження MP3."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
+        """Клік — збереження MP3. Shift+клік — місце MP3."""
+        if self._shift_held(event):
+            self._show_mp3_settings_dialog()
+        else:
             try:
                 self.save_audio_mp3.set(not bool(self.save_audio_mp3.get()))
             except tk.TclError:
                 return "break"
             self._persist_settings()
             toolbar_icons.apply_feature_states(self)
-        else:
-            self._show_mp3_settings_dialog()
         return "break"
 
     def _on_prompts_click(self, event):
-        """Клік — промпти. Shift+клік — надсилання тексту в AI."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
+        """Клік — надсилання тексту в AI. Shift+клік — промпти."""
+        if self._shift_held(event):
+            self.ai_jobs.show_prompts_overview()
+        else:
             try:
                 self.send_txt_to_ai.set(not bool(self.send_txt_to_ai.get()))
             except tk.TclError:
                 return "break"
             self._on_send_txt_to_ai_toggled()
             toolbar_icons.apply_feature_states(self)
-        else:
-            self.ai_jobs.show_prompts_overview()
         return "break"
 
     def _on_telegram_click(self, event):
-        """Клік — налаштування Telegram. Shift+клік — слухач."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
+        """Клік — слухач. Shift+клік — налаштування Telegram."""
+        if self._shift_held(event):
+            self._show_telegram_settings_dialog()
+        else:
             try:
                 self.telegram_listener_on.set(not bool(self.telegram_listener_on.get()))
             except tk.TclError:
                 return "break"
             self._on_telegram_listener_toggled()
             toolbar_icons.apply_feature_states(self)
-        else:
-            self._show_telegram_settings_dialog()
         return "break"
 
     def _on_docx_click(self, event):
-        """Клік — довідка про експорт. Shift+клік — увімкнути або вимкнути."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
+        """Клік — увімкнути або вимкнути експорт. Shift+клік — довідка."""
+        if self._shift_held(event):
+            self._show_docx_settings()
+        else:
             self._toggle_export_md_to_docx()
             toolbar_icons.apply_feature_states(self)
-        else:
-            self._show_docx_settings()
         return "break"
 
     def _show_docx_settings(self):
@@ -2961,11 +2972,11 @@ class WhisperGUI:
         self._persist_settings()
 
     def _on_autostart_click(self, event):
-        """Клік — налаштування. Shift+клік — автозавантаження Windows."""
-        if event is not None and (getattr(event, "state", 0) & 0x0001):
-            self._toggle_autostart()
-        else:
+        """Клік — автозавантаження Windows. Shift+клік — налаштування."""
+        if self._shift_held(event):
             ui_dialogs.show_autostart_settings_dialog(self)
+        else:
+            self._toggle_autostart()
         return "break"
 
     def _toggle_autostart(self):
